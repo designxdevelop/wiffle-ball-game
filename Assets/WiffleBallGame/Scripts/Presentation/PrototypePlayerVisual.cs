@@ -152,33 +152,40 @@ namespace PlasticBallLab.Presentation
         public void UpdatePose(bool leftHanded, Vector3 batHandle, float swingProgress, bool swinging)
         {
             float side = leftHanded ? -1f : 1f;
-            root.SetPositionAndRotation(new Vector3(0.98f * side, -0.035f, 0.45f), Quaternion.identity);
-            float bodyTurn = swinging ? Mathf.Sin(Mathf.Clamp01(swingProgress) * Mathf.PI) * 22f : -6f;
-            hips.localRotation = hipsRest * Quaternion.Euler(4f, side * (swinging ? -9f * Mathf.Sin(swingProgress * Mathf.PI) : 3f), 0f);
+            Vector3 pitchDirection = Vector3.back;
+            Vector3 boxDirection = Vector3.left * side;
+            root.SetPositionAndRotation(
+                new Vector3(0.98f * side, -0.035f, 0.45f),
+                Quaternion.Euler(0f, side * 90f, 0f));
+            float turnProgress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(swingProgress / 0.82f));
+            float bodyTurn = swinging ? Mathf.Lerp(-8f, 48f, turnProgress) : -6f;
+            float hipTurn = swinging ? Mathf.Lerp(3f, -24f, turnProgress) : 3f;
+            hips.localRotation = hipsRest * Quaternion.Euler(4f, side * hipTurn, 0f);
             spine.localRotation = spineRest * Quaternion.Euler(5f, side * bodyTurn, side * -3f);
-            head.localRotation = headRest * Quaternion.Euler(0f, side * -bodyTurn * 0.28f, 0f);
+            head.localRotation = headRest * Quaternion.Euler(0f, -side * (82f + bodyTurn * 0.45f), 0f);
 
-            Vector3 leadHip = root.position + new Vector3(-0.17f * side, 0.91f, 0.02f);
-            Vector3 rearHip = root.position + new Vector3(0.17f * side, 0.91f, 0.08f);
+            Vector3 leadHip = root.position + Vector3.up * 0.91f + pitchDirection * 0.14f;
+            Vector3 rearHip = root.position + Vector3.up * 0.91f - pitchDirection * 0.14f;
             float stride = swinging ? Mathf.SmoothStep(0f, 0.17f, Mathf.Clamp01(swingProgress / 0.45f)) : 0f;
-            Vector3 leadFootPoint = root.position + new Vector3(-0.34f * side, 0.1f, -0.17f - stride);
-            Vector3 rearFootPoint = root.position + new Vector3(0.34f * side, 0.1f, 0.18f);
-            Vector3 leadKnee = Vector3.Lerp(leadHip, leadFootPoint, 0.52f) + new Vector3(-0.025f * side, 0f, -0.06f);
-            Vector3 rearKnee = Vector3.Lerp(rearHip, rearFootPoint, 0.52f) + new Vector3(0.025f * side, 0f, 0.055f);
+            Vector3 leadFootPoint = root.position + Vector3.up * 0.1f + pitchDirection * (0.31f + stride) + boxDirection * 0.07f;
+            Vector3 rearFootPoint = root.position + Vector3.up * 0.1f - pitchDirection * 0.31f - boxDirection * 0.03f;
+            Vector3 leadKnee = Vector3.Lerp(leadHip, leadFootPoint, 0.52f) + pitchDirection * 0.055f + boxDirection * 0.035f;
+            Vector3 rearKnee = Vector3.Lerp(rearHip, rearFootPoint, 0.52f) - pitchDirection * 0.045f + boxDirection * 0.025f;
             leadUpperLeg.Pose(leadHip, leadKnee);
             leadLowerLeg.Pose(leadKnee, leadFootPoint);
             rearUpperLeg.Pose(rearHip, rearKnee);
             rearLowerLeg.Pose(rearKnee, rearFootPoint);
-            PoseFoot(leadFoot, leadFootPoint, -Vector3.forward);
-            PoseFoot(rearFoot, rearFootPoint, -Vector3.forward);
+            PoseFoot(leadFoot, leadFootPoint, boxDirection);
+            PoseFoot(rearFoot, rearFootPoint, boxDirection);
 
-            Vector3 leadShoulder = root.position + new Vector3(-0.22f * side, 1.51f, -0.02f);
-            Vector3 rearShoulder = root.position + new Vector3(0.22f * side, 1.51f, 0.04f);
-            Vector3 gripAcross = Vector3.right * side;
-            Vector3 leadGrip = batHandle - gripAcross * 0.045f;
-            Vector3 rearGrip = batHandle + gripAcross * 0.045f + Vector3.up * 0.035f;
-            Vector3 leadElbow = Vector3.Lerp(leadShoulder, leadGrip, 0.5f) + new Vector3(-0.12f * side, -0.1f, 0.07f);
-            Vector3 rearElbow = Vector3.Lerp(rearShoulder, rearGrip, 0.46f) + new Vector3(0.18f * side, 0.12f, 0.08f);
+            Vector3 leadShoulder = root.position + Vector3.up * 1.51f + pitchDirection * 0.2f;
+            Vector3 rearShoulder = root.position + Vector3.up * 1.51f - pitchDirection * 0.2f;
+            Vector3 leadGrip = batHandle - Vector3.up * 0.035f + pitchDirection * 0.025f;
+            Vector3 rearGrip = batHandle + Vector3.up * 0.045f - pitchDirection * 0.025f;
+            Vector3 leadElbow = Vector3.Lerp(leadShoulder, leadGrip, 0.5f)
+                + pitchDirection * 0.13f - Vector3.up * 0.08f + boxDirection * 0.06f;
+            Vector3 rearElbow = Vector3.Lerp(rearShoulder, rearGrip, 0.46f)
+                - pitchDirection * 0.18f + Vector3.up * 0.1f - boxDirection * 0.08f;
             leadUpperArm.Pose(leadShoulder, leadElbow);
             leadForearm.Pose(leadElbow, leadGrip);
             leadHand.position = leadGrip;

@@ -76,6 +76,10 @@ namespace PlasticBallLab.BattingLab
         private void Update()
         {
             contactFlashAlpha = Mathf.MoveTowards(contactFlashAlpha, 0f, Time.unscaledDeltaTime * 0.85f);
+            if (swinging && contacted)
+            {
+                AdvancePostContactSwing();
+            }
             if (PlayerInputEnabled && !swinging)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) selectedSwingType = SwingType.Contact;
@@ -112,7 +116,7 @@ namespace PlasticBallLab.BattingLab
             previousBatBase = currentBatBase;
             previousBatTip = currentBatTip;
 
-            if (swinging)
+            if (swinging && !contacted)
             {
                 swingProgress = Mathf.Min(1f, swingProgress + Time.fixedDeltaTime / CurrentSwingDuration());
             }
@@ -142,11 +146,23 @@ namespace PlasticBallLab.BattingLab
                 }
             }
 
-            if (swinging && swingProgress >= 1f)
+            if (swinging && !contacted && swingProgress >= 1f)
             {
                 swinging = false;
-                if (!contacted) ResolveMiss();
+                ResolveMiss();
             }
+        }
+
+        private void AdvancePostContactSwing()
+        {
+            if (swingProgress < 1f)
+            {
+                swingProgress = Mathf.Min(1f, swingProgress + Time.unscaledDeltaTime / CurrentSwingDuration());
+            }
+            // Hold the completed finish until reset or the next tracked pitch.
+            // Contact ends the at-bat, so snapping back to idle only makes the hit
+            // read like a rigid pinball flipper.
+            UpdateBatPose();
         }
 
         private void CreateBat()
@@ -254,6 +270,7 @@ namespace PlasticBallLab.BattingLab
 
         private void UpdateBatPose()
         {
+            const float contactPhase = 0.56f;
             float yaw;
             if (!swinging)
             {
@@ -266,26 +283,33 @@ namespace PlasticBallLab.BattingLab
                     ? Mathf.SmoothStep(-125f, 0f, buntProgress)
                     : Mathf.SmoothStep(-55f, -180f, buntProgress);
             }
-            else if (swingProgress <= 0.56f)
+            else if (swingProgress <= contactPhase)
             {
+                float startYaw = leftHanded
+                    ? (currentSwingType == SwingType.Power ? -138f : -125f)
+                    : (currentSwingType == SwingType.Power ? -42f : -55f);
                 yaw = leftHanded
-                    ? Mathf.SmoothStep(-125f, 0f, swingProgress / 0.56f)
-                    : Mathf.SmoothStep(-55f, -180f, swingProgress / 0.56f);
+                    ? Mathf.SmoothStep(startYaw, 0f, swingProgress / contactPhase)
+                    : Mathf.SmoothStep(startYaw, -180f, swingProgress / contactPhase);
             }
             else
             {
+                float finishYaw = leftHanded
+                    ? (currentSwingType == SwingType.Power ? 120f : 85f)
+                    : (currentSwingType == SwingType.Power ? -300f : -265f);
+                float followProgress = (swingProgress - contactPhase) / (1f - contactPhase);
                 yaw = leftHanded
-                    ? Mathf.SmoothStep(0f, 55f, (swingProgress - 0.56f) / 0.44f)
-                    : Mathf.SmoothStep(-180f, -235f, (swingProgress - 0.56f) / 0.44f);
+                    ? Mathf.SmoothStep(0f, finishYaw, followProgress)
+                    : Mathf.SmoothStep(-180f, finishYaw, followProgress);
             }
-            float actionLoft = currentSwingType == SwingType.Bunt
-                ? Mathf.Lerp(5f, 2f, Mathf.Clamp01(swingProgress / 0.32f))
-                : Mathf.Lerp(5f, 11f, Mathf.Sin(swingProgress * Mathf.PI));
-            float loft = !swinging
-                ? 52f
-                : swingProgress < 0.2f
-                    ? Mathf.Lerp(52f, actionLoft, Mathf.SmoothStep(0f, 1f, swingProgress / 0.2f))
-                    : actionLoft;
+            float contactLoft = currentSwingType == SwingType.Bunt ? 2f : currentSwingType == SwingType.Power ? 12f : 8f;
+            float finishLoft = currentSwingType == SwingType.Power ? 34f : 25f;
+            float loft;
+            if (!swinging) loft = 52f;
+            else if (currentSwingType == SwingType.Bunt) loft = Mathf.Lerp(5f, 2f, Mathf.Clamp01(swingProgress / 0.32f));
+            else if (swingProgress < 0.2f) loft = Mathf.Lerp(52f, contactLoft, Mathf.SmoothStep(0f, 1f, swingProgress / 0.2f));
+            else if (swingProgress <= contactPhase) loft = contactLoft;
+            else loft = Mathf.SmoothStep(contactLoft, finishLoft, (swingProgress - contactPhase) / (1f - contactPhase));
             Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up)
                 * (Quaternion.AngleAxis(loft, Vector3.forward) * Vector3.right);
 
@@ -297,8 +321,17 @@ namespace PlasticBallLab.BattingLab
                 contactPivot.x *= -1f;
             }
             contactPivot += new Vector3(committedAimOffset.x, committedAimOffset.y, 0f);
-            float alignment = swinging ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(swingProgress / 0.48f)) : 0f;
+            float alignment = swinging ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(swingProgress / contactPhase)) : 0f;
             Vector3 aimedPivot = Vector3.Lerp(loadPivot, contactPivot, alignment);
+            if (swinging && swingProgress > contactPhase && currentSwingType != SwingType.Bunt)
+            {
+                Vector3 followPivot = new Vector3(
+                    (currentSwingType == SwingType.Power ? 0.96f : 0.88f) * (leftHanded ? -1f : 1f),
+                    currentSwingType == SwingType.Power ? 1.38f : 1.27f,
+                    currentSwingType == SwingType.Power ? 0.68f : 0.57f);
+                float followProgress = Mathf.SmoothStep(0f, 1f, (swingProgress - contactPhase) / (1f - contactPhase));
+                aimedPivot = Vector3.Lerp(contactPivot, followPivot, followProgress);
+            }
             currentBatBase = aimedPivot;
             currentBatTip = aimedPivot + direction.normalized * BatLength;
             if (batVisual != null)
@@ -407,18 +440,18 @@ namespace PlasticBallLab.BattingLab
 
         private IEnumerator ExcellentContactBeat()
         {
-            Time.timeScale = 0.06f;
-            yield return new WaitForSecondsRealtime(0.1f);
-            Time.timeScale = 0.32f;
-            yield return new WaitForSecondsRealtime(0.42f);
+            Time.timeScale = 0.12f;
+            yield return new WaitForSecondsRealtime(0.045f);
+            Time.timeScale = 0.5f;
+            yield return new WaitForSecondsRealtime(0.18f);
             Time.timeScale = 1f;
             excellentContactRoutine = null;
         }
 
         private IEnumerator StandardContactBeat()
         {
-            Time.timeScale = 0.18f;
-            yield return new WaitForSecondsRealtime(0.045f);
+            Time.timeScale = 0.3f;
+            yield return new WaitForSecondsRealtime(0.035f);
             Time.timeScale = 1f;
             excellentContactRoutine = null;
         }
@@ -530,7 +563,7 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.32f;
+                case SwingType.Power: return 0.4f;
                 case SwingType.Bunt: return 0.42f;
                 default: return 0.29f;
             }
@@ -540,7 +573,7 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.043f;
+                case SwingType.Power: return 0.08f;
                 case SwingType.Bunt: return 0.065f;
                 default: return 0.048f;
             }
@@ -550,7 +583,7 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 1.48f;
+                case SwingType.Power: return 1.34f;
                 case SwingType.Bunt: return 0.42f;
                 default: return 0.88f;
             }
