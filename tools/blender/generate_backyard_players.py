@@ -40,6 +40,8 @@ PALETTE = {
     "glove": material("Leather Glove", (0.22, 0.085, 0.025), 0.82),
     "eye": material("Eyes", (0.025, 0.02, 0.015), 0.35),
     "cream": material("Lettering", (0.94, 0.78, 0.38), 0.7),
+    "mouth": material("Mouth", (0.22, 0.055, 0.035), 0.74),
+    "gloves": material("Batting Gloves", (0.82, 0.79, 0.66), 0.64),
 }
 
 
@@ -53,7 +55,7 @@ def finish(obj, name, mat, parent):
     return obj
 
 
-def sphere(name, location, dimensions, mat, parent, segments=16, rings=8):
+def sphere(name, location, dimensions, mat, parent, segments=24, rings=12):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, location=location)
     obj = bpy.context.object
     obj.scale = tuple(value * 0.5 for value in dimensions)
@@ -90,7 +92,7 @@ def tapered_between(name, start, end, radius, mat, parent, top_ratio=0.78):
     end = Vector(end)
     delta = end - start
     bpy.ops.mesh.primitive_cone_add(
-        vertices=12,
+        vertices=16,
         radius1=radius,
         radius2=radius * top_ratio,
         depth=delta.length,
@@ -134,6 +136,23 @@ def face(root, prefix, facing):
             10,
             5,
         )
+        beveled_cube(
+            f"{prefix} Brow {'L' if side < 0 else 'R'}",
+            (side * 0.09, facing * 0.228, 1.945),
+            (0.1, 0.025, 0.025),
+            PALETTE["eye"],
+            root,
+            bevel=0.01,
+            rotation=(0, 0, side * -0.08),
+        )
+    beveled_cube(
+        f"{prefix} Mouth",
+        (0, facing * 0.233, 1.735),
+        (0.13, 0.025, 0.025),
+        PALETTE["mouth"],
+        root,
+        bevel=0.01,
+    )
 
 
 def build_player(role):
@@ -176,8 +195,7 @@ def build_player(role):
 
     add(sphere(f"{prefix} Hips", (0, 0, 0.94), (0.62, 0.48, 0.4), PALETTE["pants"], None), "Hips")
     add(sphere(f"{prefix} Torso", (0, 0, 1.32), (0.72, 0.5, 0.82), jersey, None), "Spine")
-    add(beveled_cube(f"{prefix} Jersey Band", (0, -facing * 0.255, 1.31), (0.48, 0.035, 0.16), accent, None, bevel=0.025), "Spine")
-    add(beveled_cube(f"{prefix} Jersey Mark", (0, -facing * 0.274, 1.49), (0.18, 0.03, 0.22), PALETTE["cream"], None, bevel=0.035), "Spine")
+    add(beveled_cube(f"{prefix} Jersey Mark", (0, -facing * 0.274, 1.42), (0.14, 0.025, 0.2), PALETTE["cream"], None, bevel=0.028), "Spine")
     add(sphere(f"{prefix} Neck", (0, 0, 1.67), (0.19, 0.18, 0.24), PALETTE["skin"], None, 12, 6), "Head")
 
     head_parts_before = set(bpy.context.scene.objects)
@@ -198,8 +216,9 @@ def build_player(role):
     add(tapered_between(f"{prefix} Lead Forearm", points["lead_elbow"], points["lead_wrist"], 0.07, PALETTE["skin_light"], None), "LeadForearm")
     add(tapered_between(f"{prefix} Rear Upper Arm", points["rear_shoulder"], points["rear_elbow"], 0.085, accent, None), "RearUpperArm")
     add(tapered_between(f"{prefix} Rear Forearm", points["rear_elbow"], points["rear_wrist"], 0.07, PALETTE["skin_light"], None), "RearForearm")
-    add(sphere(f"{prefix} Lead Hand", points["lead_wrist"], (0.2, 0.19, 0.21), PALETTE["skin_light"], None, 12, 6), "LeadHand")
-    add(sphere(f"{prefix} Rear Hand", points["rear_wrist"], (0.2, 0.19, 0.21), PALETTE["skin_light"], None, 12, 6), "RearHand")
+    hand_material = PALETTE["skin_light"] if pitcher else PALETTE["gloves"]
+    add(sphere(f"{prefix} Lead Hand", points["lead_wrist"], (0.2, 0.19, 0.21), hand_material, None, 16, 8), "LeadHand")
+    add(sphere(f"{prefix} Rear Hand", points["rear_wrist"], (0.2, 0.19, 0.21), hand_material, None, 16, 8), "RearHand")
     add(tapered_between(f"{prefix} Lead Thigh", points["lead_hip"], points["lead_knee"], 0.115, PALETTE["pants"], None, 0.9), "LeadUpperLeg")
     add(tapered_between(f"{prefix} Lead Shin", points["lead_knee"], points["lead_ankle"], 0.105, PALETTE["pants"], None, 0.82), "LeadLowerLeg")
     add(tapered_between(f"{prefix} Rear Thigh", points["rear_hip"], points["rear_knee"], 0.115, PALETTE["pants"], None, 0.9), "RearUpperLeg")

@@ -282,9 +282,9 @@ namespace PlasticBallLab.BattingLab
                 ? Mathf.Lerp(5f, 2f, Mathf.Clamp01(swingProgress / 0.32f))
                 : Mathf.Lerp(5f, 11f, Mathf.Sin(swingProgress * Mathf.PI));
             float loft = !swinging
-                ? 66f
+                ? 52f
                 : swingProgress < 0.2f
-                    ? Mathf.Lerp(66f, actionLoft, Mathf.SmoothStep(0f, 1f, swingProgress / 0.2f))
+                    ? Mathf.Lerp(52f, actionLoft, Mathf.SmoothStep(0f, 1f, swingProgress / 0.2f))
                     : actionLoft;
             Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up)
                 * (Quaternion.AngleAxis(loft, Vector3.forward) * Vector3.right);

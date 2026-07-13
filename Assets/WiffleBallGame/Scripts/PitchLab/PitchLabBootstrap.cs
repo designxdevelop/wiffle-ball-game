@@ -48,8 +48,8 @@ namespace PlasticBallLab.PitchLab
             GameObject cameraObject = new GameObject("Pitch Lab Camera");
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.fieldOfView = 49f;
-            camera.allowHDR = false;
-            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.allowHDR = true;
+            camera.clearFlags = CameraClearFlags.Skybox;
             camera.backgroundColor = new Color(0.46f, 0.69f, 0.82f);
             camera.nearClipPlane = 0.08f;
             camera.farClipPlane = 120f;

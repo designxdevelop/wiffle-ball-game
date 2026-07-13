@@ -76,9 +76,10 @@ The current Batting Lab implements this as a swept ball-versus-bat-segment query
 
 ## Presentation architecture
 
-- The backyard field and practice furniture are original procedural geometry created at runtime.
+- The playable turf, dirt, plate, mound, chalk, backstop, strike zone, and targets are original procedural geometry created at runtime. World-space procedural shaders provide restrained mowing, soil, fog, and sky variation without third-party textures.
+- The reusable backyard scenery kit is generated headlessly from `tools/blender/generate_backyard_scenery.py`; its editable source is retained in `art/blender/backyard_scenery.blend` and Unity assigns the runtime URP materials after FBX import.
 - Player meshes are generated headlessly in Blender from `tools/blender/generate_backyard_players.py`; the editable source is retained in `art/blender/backyard_players.blend` and the exported FBX resources are imported by Unity.
-- Pitcher and batter geometry use a skinned armature. Unity drives named bones for handed grip, swing pose, windup, stride, release, and follow-through.
+- Pitcher and batter geometry use a skinned armature. Unity drives named bones for handed grip, swing pose, windup, right-leg drive, left-leg stride, release, and follow-through.
 - Pitch creation is delayed until the visual delivery reaches release, keeping CPU reads and the physical trajectory synchronized with the animation.
 - Role cameras remain presentation-only. The batter view is centered on the pitcher–plate axis; the pitcher view uses an offset over-shoulder composition.
 - Contact presentation exposes swing/contact events as sound-ready hooks and adds a restrained flash, camera impulse, trail change, and short time-scale beat.

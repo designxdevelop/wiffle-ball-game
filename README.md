@@ -8,13 +8,13 @@ The project is currently in pre-production and begins with a **Pitch Lab**: a de
 
 The combined Pitch and Batting Lab currently provides:
 
-- Four pitch presets: curve, riser, drop, and knuckle
+- Five quick-select pitch presets spanning overhand and submarine release slots
 - A custom aerodynamic force model layered on Unity physics
 - Predictive targeting that compensates for each pitch's break, drag, steady wind, and selected power
 - Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the plastic riser
 - A Rogers-inspired submarine slider that sweeps glove-side and resists drop from the same low slot
 - Wind and gust simulation
-- A warm, code-generated backyard field with mowing depth, dirt lanes, mound, plate, chalk, backstop, fence, trees, lighting, and soft shadows
+- A warm backyard field combining procedural turf/dirt shading with original Blender-authored fence, mature trees, shrubs, shed, neighboring homes, porch, picnic table, flowers, and yard equipment
 - Compact role-specific HUD panels with persistent pitch/bat targets and a live flight readout
 - A straight-on batter's-eye camera plus an offset pitcher camera
 - Swept bat contact that catches fast pitches between physics frames
@@ -23,7 +23,7 @@ The combined Pitch and Batting Lab currently provides:
 - Rapid at-bat reset for pitch-after-pitch testing
 - High-contrast spinning seams and perforations for batter-side depth judgment
 - Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
-- Original Blender-generated, skinned low-poly pitcher and batter models with bone-driven stance, handed grip, swing, windup, stride, release, and follow-through
+- Original Blender-generated, skinned stylized pitcher and batter models with bone-driven ready stances, handed grip, swing, windup, lead-leg stride, release, and follow-through
 - Pitch physics release synchronized to the visual delivery release point
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline
@@ -104,7 +104,16 @@ To build through the Unity editor instead, open **File → Build Profiles**, sel
 - `Assets/WiffleBallGame/Scripts` — prototype runtime code
 - `Assets/WiffleBallGame/Tests` — edit-mode physics tests
 - `art/blender/backyard_players.blend` — editable source for the original player models
+- `art/blender/backyard_scenery.blend` — editable source for the original backyard scenery kit
 - `tools/blender/generate_backyard_players.py` — reproducible Blender 5 headless asset generator
+- `tools/blender/generate_backyard_scenery.py` — reproducible Blender 5 headless scenery generator
+
+Regenerate both original Blender asset sets with:
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/generate_backyard_players.py
+/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/generate_backyard_scenery.py
+```
 
 ## Verification
 

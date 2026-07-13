@@ -68,11 +68,12 @@ namespace PlasticBallLab.Editor
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
 
-            // Keep the prototype capture-friendly on Apple Silicon. HDR and the SRP
-            // batcher can be enabled again once the art pipeline replaces the small
-            // runtime-created materials used by the pitch lab.
-            pipeline.supportsHDR = false;
-            pipeline.useSRPBatcher = false;
+            pipeline.supportsHDR = true;
+            pipeline.useSRPBatcher = true;
+            pipeline.msaaSampleCount = 4;
+            pipeline.renderScale = 1f;
+            pipeline.shadowDistance = 90f;
+            pipeline.shadowCascadeCount = 4;
 
             UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
             if (renderer == null || renderer.postProcessData == null)

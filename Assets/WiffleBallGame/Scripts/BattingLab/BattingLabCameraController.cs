@@ -11,7 +11,7 @@ namespace PlasticBallLab.BattingLab
             Batter
         }
 
-        private static readonly Vector3 PitcherPosition = new Vector3(4.15f, 2.08f, -18.1f);
+        private static readonly Vector3 PitcherPosition = new Vector3(3.35f, 2.06f, -17.75f);
         private static readonly Vector3 PitcherLookAt = new Vector3(0f, 1.02f, -0.4f);
         private static readonly Vector3 BatterPosition = new Vector3(0f, 1.72f, 3.85f);
         private static readonly Vector3 BatterLookAt = new Vector3(0f, 1.18f, -8.8f);
@@ -55,7 +55,7 @@ namespace PlasticBallLab.BattingLab
             labCamera.transform.position = basePosition;
             labCamera.transform.LookAt(target);
             baseRotation = labCamera.transform.rotation;
-            baseFieldOfView = view == LabView.Pitcher ? 43f : 49f;
+            baseFieldOfView = view == LabView.Pitcher ? 41f : 49f;
             labCamera.fieldOfView = baseFieldOfView;
             foreach (Renderer pitcherRenderer in pitcherRenderers)
             {

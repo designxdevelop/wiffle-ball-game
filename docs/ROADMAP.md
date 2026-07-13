@@ -30,7 +30,7 @@ Exit: four readable, repeatable, enjoyable pitch families respond correctly to w
 
 Exit: testers choose to continue batting without progression rewards.
 
-Current status: the technical loop and first visual-readability pass are implemented. Swept contact, swing types, aiming, role-based CPU play, camera feedback, synchronized delivery, skinned original player models, and contact telemetry are in place. Human feel-tuning and repeated outside playtests are still required before this milestone exits.
+Current status: the technical loop and a cohesive visual-readability pass are implemented. Swept contact, swing types, aiming, role-based CPU play, camera feedback, synchronized delivery, persistent targeting, skinned original player models, an original Blender scenery kit, procedural ground/sky treatment, and contact telemetry are in place. Human feel-tuning and repeated outside playtests are still required before this milestone exits.
 
 ## Milestone 3 — One inning (weeks 9–12)
 
@@ -73,9 +73,9 @@ Online multiplayer is an evidence-gated expansion, not a launch promise.
 
 ## Immediate backlog
 
-1. Install Unity 6 and run the generated Pitch Lab.
-2. Run edit-mode tests and fix any editor-version API differences.
-3. Record baseline curve, riser, drop, and knuckle trajectories.
-4. Tune ball mass, drag, lift, spin decay, and field scale against video references.
-5. Choose the first expressive pitching-control experiment.
-6. Begin the swept-contact Batting Lab only after Pitch Lab exit criteria are met.
+1. Run repeated human sessions from the macOS standalone build and record timing/aim misses.
+2. Tune delivery cadence, CPU command variance, swing windows, contact assistance, and trajectory readability from those sessions.
+3. Capture golden trajectories for the five quick-select pitches as regression fixtures.
+4. Add sound assets through the existing sound-ready pitch, swing, and contact hooks.
+5. Validate frame pacing and presentation on a representative Windows build.
+6. Keep innings, scoring, teams, and controllable fielding deferred until the Batting Lab playtest gate is cleared.

@@ -22,7 +22,9 @@ namespace PlasticBallLab.Presentation
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(0.57f, 0.72f, 0.79f);
             RenderSettings.fogStartDistance = 32f;
-            RenderSettings.fogEndDistance = 78f;
+            RenderSettings.fogEndDistance = 94f;
+            Material sky = PrototypeMaterial.CreateSky();
+            if (sky != null) RenderSettings.skybox = sky;
 
             CreateSun();
             CreateGround();
@@ -42,7 +44,7 @@ namespace PlasticBallLab.Presentation
             light.color = new Color(1f, 0.83f, 0.63f);
             light.intensity = 1.35f;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.72f;
+            light.shadowStrength = 0.58f;
             light.shadowBias = 0.04f;
             light.shadowNormalBias = 0.35f;
             sun.transform.rotation = Quaternion.Euler(47f, -34f, 0f);
@@ -50,23 +52,29 @@ namespace PlasticBallLab.Presentation
 
         private static void CreateGround()
         {
-            GameObject lawn = Primitive("Backyard Lawn", PrimitiveType.Plane, new Vector3(0f, -0.035f, 10f), new Vector3(8f, 1f, 11f), Grass);
+            GameObject lawn = Primitive("Backyard Lawn", PrimitiveType.Plane, new Vector3(0f, -0.035f, 8f), new Vector3(9f, 1f, 12f), Grass);
+            lawn.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                new Color(0.105f, 0.285f, 0.085f),
+                new Color(0.19f, 0.39f, 0.12f),
+                0.42f,
+                0f);
             lawn.GetComponent<Renderer>().receiveShadows = true;
 
-            for (int stripe = -4; stripe <= 4; stripe++)
-            {
-                GameObject mowingStripe = Primitive(
-                    $"Mowing Stripe {stripe}", PrimitiveType.Cube,
-                    new Vector3(stripe * 5.5f, -0.026f, 17f), new Vector3(2.75f, 0.012f, 54f),
-                    stripe % 2 == 0 ? GrassLight : new Color(0.16f, 0.34f, 0.14f));
-                DisableCollider(mowingStripe);
-            }
-
             GameObject infield = Primitive("Worn Infield", PrimitiveType.Cylinder, new Vector3(0f, -0.005f, -4.8f), new Vector3(7.2f, 0.018f, 12f), Dirt);
+            infield.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                new Color(0.34f, 0.16f, 0.075f),
+                new Color(0.52f, 0.27f, 0.11f),
+                0.8f,
+                1f);
             DisableCollider(infield);
 
             // A green lane keeps the field reading as a backyard rather than a formal diamond.
-            Primitive("Grass Lane", PrimitiveType.Cube, new Vector3(0f, 0.012f, -6.1f), new Vector3(3.35f, 0.018f, 12.8f), GrassLight);
+            GameObject lane = Primitive("Grass Lane", PrimitiveType.Cube, new Vector3(0f, 0.012f, -6.1f), new Vector3(3.35f, 0.018f, 12.8f), GrassLight);
+            lane.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                new Color(0.15f, 0.34f, 0.1f),
+                new Color(0.22f, 0.42f, 0.14f),
+                0.55f,
+                0f);
         }
 
         private static void CreateHomePlateArea()
@@ -111,39 +119,77 @@ namespace PlasticBallLab.Presentation
                 CreateWire(root, new Vector3(vertical * 0.5f, 2.15f, 4.82f), new Vector3(0.014f, 4.05f, 0.014f));
             for (int horizontal = 0; horizontal <= 8; horizontal++)
                 CreateWire(root, new Vector3(0f, 0.18f + horizontal * 0.48f, 4.82f), new Vector3(6.35f, 0.014f, 0.014f));
+
+            CreatePole(root, new Vector3(-4.7f, 1.7f, 6.25f), new Vector3(0.09f, 3.4f, 0.09f));
+            CreatePole(root, new Vector3(4.7f, 1.7f, 6.25f), new Vector3(0.09f, 3.4f, 0.09f));
+            CreateDiagonalSupport(root, new Vector3(-3.3f, 3.85f, 4.8f), new Vector3(-4.7f, 3.25f, 6.25f));
+            CreateDiagonalSupport(root, new Vector3(3.3f, 3.85f, 4.8f), new Vector3(4.7f, 3.25f, 6.25f));
+
+            // A small equipment corner gives the pitcher view a grounded backyard scale reference.
+            Primitive("Backstop Bench", PrimitiveType.Cube, new Vector3(4.75f, 0.45f, 5.85f), new Vector3(2.35f, 0.14f, 0.52f), new Color(0.44f, 0.25f, 0.11f));
+            Primitive("Backstop Cooler", PrimitiveType.Cube, new Vector3(-4.4f, 0.36f, 5.75f), new Vector3(0.82f, 0.68f, 0.72f), new Color(0.05f, 0.24f, 0.46f));
+            Primitive("Backstop Cooler Lid", PrimitiveType.Cube, new Vector3(-4.4f, 0.75f, 5.75f), new Vector3(0.88f, 0.12f, 0.76f), Chalk);
         }
 
         private static void CreateFenceAndDepth()
         {
-            for (int section = -5; section <= 5; section++)
+            GameObject prefab = Resources.Load<GameObject>("Models/BackyardScenery");
+            if (prefab == null)
             {
-                float x = section * 5.3f;
-                Primitive($"Fence Section {section}", PrimitiveType.Cube, new Vector3(x, 1.15f, -43f), new Vector3(5.15f, 2.3f, 0.12f), Wood);
-                Primitive($"Fence Cap {section}", PrimitiveType.Cube, new Vector3(x, 2.32f, -42.96f), new Vector3(5.25f, 0.11f, 0.16f), new Color(0.47f, 0.28f, 0.14f));
+                Debug.LogError("Missing Blender scenery resource: Models/BackyardScenery");
+                return;
             }
 
-            for (int index = 0; index < 9; index++)
-            {
-                float x = -25f + index * 6.2f;
-                float z = -39f + (index % 3) * 2f;
-                CreateTree(new Vector3(x, 0f, z), 1f + (index % 4) * 0.12f);
-            }
-
-            Transform shed = new GameObject("Neighbor Shed").transform;
-            CreatePart("Shed Body", PrimitiveType.Cube, shed, new Vector3(-18f, 2f, -34f), new Vector3(6f, 4f, 4f), new Color(0.58f, 0.3f, 0.2f));
-            GameObject roof = CreatePart("Shed Roof", PrimitiveType.Cube, shed, new Vector3(-18f, 4.25f, -34f), new Vector3(6.5f, 0.35f, 4.6f), new Color(0.2f, 0.22f, 0.2f));
-            roof.transform.rotation = Quaternion.Euler(0f, 0f, -7f);
+            GameObject scenery = Object.Instantiate(prefab);
+            scenery.name = "Authored Backyard Scenery";
+            scenery.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            scenery.transform.localScale = Vector3.one;
+            ApplySceneryMaterials(scenery.transform);
         }
 
-        private static void CreateTree(Vector3 position, float scale)
+        private static void ApplySceneryMaterials(Transform root)
         {
-            Transform tree = new GameObject("Backyard Tree").transform;
-            tree.position = position;
-            CreatePart("Trunk", PrimitiveType.Cylinder, tree, position + new Vector3(0f, 2.5f * scale, 0f), new Vector3(0.5f * scale, 2.5f * scale, 0.5f * scale), Wood);
-            Material leaves = PrototypeMaterial.Create(new Color(0.12f, 0.29f + scale * 0.03f, 0.12f));
-            CreatePart("Canopy A", PrimitiveType.Sphere, tree, position + new Vector3(0f, 5.7f * scale, 0f), Vector3.one * (2.4f * scale), leaves);
-            CreatePart("Canopy B", PrimitiveType.Sphere, tree, position + new Vector3(-1.5f * scale, 5f * scale, 0.2f), Vector3.one * (1.75f * scale), leaves);
-            CreatePart("Canopy C", PrimitiveType.Sphere, tree, position + new Vector3(1.45f * scale, 5.1f * scale, -0.1f), Vector3.one * (1.8f * scale), leaves);
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] materials = renderer.sharedMaterials;
+                for (int index = 0; index < materials.Length; index++)
+                {
+                    string name = materials[index] != null ? materials[index].name : string.Empty;
+                    materials[index] = SceneryMaterial(name);
+                }
+                renderer.sharedMaterials = materials;
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+            }
+        }
+
+        private static Material SceneryMaterial(string name)
+        {
+            if (name.Contains("Sunlit Cedar")) return PrototypeMaterial.Create(new Color(0.5f, 0.29f, 0.13f), 0.08f);
+            if (name.Contains("Weathered Cedar")) return PrototypeMaterial.Create(new Color(0.32f, 0.17f, 0.07f), 0.05f);
+            if (name.Contains("Tree Bark")) return PrototypeMaterial.Create(new Color(0.15f, 0.072f, 0.028f), 0.04f);
+            if (name.Contains("Deep Leaves")) return PrototypeMaterial.Create(new Color(0.035f, 0.14f, 0.045f), 0.03f);
+            if (name.Contains("Sunlit Leaves")) return PrototypeMaterial.Create(new Color(0.16f, 0.38f, 0.09f), 0.04f);
+            if (name.Contains("Summer Leaves")) return PrototypeMaterial.Create(new Color(0.07f, 0.25f, 0.065f), 0.03f);
+            if (name.Contains("Hedge")) return PrototypeMaterial.Create(new Color(0.045f, 0.2f, 0.055f), 0.03f);
+            if (name.Contains("Faded Red")) return PrototypeMaterial.Create(new Color(0.48f, 0.15f, 0.07f), 0.08f);
+            if (name.Contains("Warm Trim")) return PrototypeMaterial.Create(new Color(0.82f, 0.75f, 0.57f), 0.13f);
+            if (name.Contains("Charcoal")) return PrototypeMaterial.Create(new Color(0.08f, 0.095f, 0.095f), 0.05f);
+            if (name.Contains("Neighbor House")) return PrototypeMaterial.Create(new Color(0.5f, 0.47f, 0.35f), 0.09f);
+            if (name.Contains("Window")) return PrototypeMaterial.Create(new Color(0.055f, 0.2f, 0.28f), 0.46f);
+            if (name.Contains("Dark Yard Metal")) return PrototypeMaterial.Create(new Color(0.065f, 0.075f, 0.07f), 0.4f);
+            if (name.Contains("Cooler Blue")) return PrototypeMaterial.Create(new Color(0.04f, 0.22f, 0.46f), 0.28f);
+            if (name.Contains("Cooler Lid")) return PrototypeMaterial.Create(new Color(0.8f, 0.81f, 0.7f), 0.2f);
+            if (name.Contains("Terracotta")) return PrototypeMaterial.Create(new Color(0.55f, 0.22f, 0.08f), 0.08f);
+            if (name.Contains("Yellow Flowers")) return PrototypeMaterial.Create(new Color(0.95f, 0.55f, 0.04f), 0.18f);
+            return PrototypeMaterial.Create(new Color(0.28f, 0.3f, 0.25f), 0.1f);
+        }
+
+        private static void CreateDiagonalSupport(Transform parent, Vector3 start, Vector3 end)
+        {
+            Vector3 delta = end - start;
+            GameObject support = CreatePart("Backstop Brace", PrimitiveType.Cylinder, parent, (start + end) * 0.5f, new Vector3(0.075f, delta.magnitude * 0.5f, 0.075f), PrototypeMaterial.Create(Fence, 0.45f));
+            support.transform.rotation = Quaternion.FromToRotation(Vector3.up, delta.normalized);
         }
 
         private static void CreateStrikeZone()

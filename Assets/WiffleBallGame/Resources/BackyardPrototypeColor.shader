@@ -24,6 +24,7 @@ Shader "PlasticBallLab/PrototypeColor"
             #pragma fragment FragmentProgram
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -39,6 +40,7 @@ Shader "PlasticBallLab/PrototypeColor"
                 float3 worldPosition : TEXCOORD0;
                 half3 worldNormal : TEXCOORD1;
                 float4 shadowCoord : TEXCOORD2;
+                half fogFactor : TEXCOORD3;
             };
 
             CBUFFER_START(UnityPerMaterial)
@@ -54,6 +56,7 @@ Shader "PlasticBallLab/PrototypeColor"
                 output.worldPosition = positions.positionWS;
                 output.worldNormal = TransformObjectToWorldNormal(input.normal);
                 output.shadowCoord = GetShadowCoord(positions);
+                output.fogFactor = ComputeFogFactor(positions.positionCS.z);
                 return output;
             }
 
@@ -68,7 +71,9 @@ Shader "PlasticBallLab/PrototypeColor"
                 half specular = pow(saturate(dot(normal, halfDirection)), lerp(8.0h, 64.0h, _Smoothness)) * _Smoothness;
                 half shadow = mainLight.shadowAttenuation * mainLight.distanceAttenuation;
                 half3 lighting = ambient + mainLight.color * (0.22h + diffuse * 0.78h) * shadow;
-                return half4(_Color.rgb * lighting + mainLight.color * specular * shadow, _Color.a);
+                half3 color = _Color.rgb * lighting + mainLight.color * specular * shadow;
+                color = MixFog(color, input.fogFactor);
+                return half4(color, _Color.a);
             }
             ENDHLSL
         }

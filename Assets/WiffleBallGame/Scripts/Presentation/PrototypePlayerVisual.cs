@@ -71,6 +71,7 @@ namespace PlasticBallLab.Presentation
             Material glove = PrototypeMaterial.Create(new Color(0.23f, 0.09f, 0.025f), 0.1f);
             Material ink = PrototypeMaterial.Create(new Color(0.03f, 0.025f, 0.02f), 0.38f);
             Material lettering = PrototypeMaterial.Create(new Color(0.95f, 0.78f, 0.32f), 0.12f);
+            Material battingGloves = PrototypeMaterial.Create(new Color(0.83f, 0.8f, 0.67f), 0.2f);
 
             foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
             {
@@ -86,6 +87,8 @@ namespace PlasticBallLab.Presentation
                     else if (name.Contains("Rubber Shoes")) materials[index] = shoes;
                     else if (name.Contains("Leather Glove")) materials[index] = glove;
                     else if (name.Contains("Eyes")) materials[index] = ink;
+                    else if (name.Contains("Mouth")) materials[index] = ink;
+                    else if (name.Contains("Batting Gloves")) materials[index] = battingGloves;
                     else if (name.Contains("Lettering")) materials[index] = lettering;
                     else materials[index] = skin;
                 }
@@ -149,17 +152,17 @@ namespace PlasticBallLab.Presentation
         public void UpdatePose(bool leftHanded, Vector3 batHandle, float swingProgress, bool swinging)
         {
             float side = leftHanded ? -1f : 1f;
-            root.SetPositionAndRotation(new Vector3(0.98f * side, 0f, 0.45f), Quaternion.identity);
+            root.SetPositionAndRotation(new Vector3(0.98f * side, -0.035f, 0.45f), Quaternion.identity);
             float bodyTurn = swinging ? Mathf.Sin(Mathf.Clamp01(swingProgress) * Mathf.PI) * 22f : -6f;
-            hips.localRotation = hipsRest * Quaternion.Euler(0f, side * (swinging ? -9f * Mathf.Sin(swingProgress * Mathf.PI) : 3f), 0f);
-            spine.localRotation = spineRest * Quaternion.Euler(0f, side * bodyTurn, side * -3f);
+            hips.localRotation = hipsRest * Quaternion.Euler(4f, side * (swinging ? -9f * Mathf.Sin(swingProgress * Mathf.PI) : 3f), 0f);
+            spine.localRotation = spineRest * Quaternion.Euler(5f, side * bodyTurn, side * -3f);
             head.localRotation = headRest * Quaternion.Euler(0f, side * -bodyTurn * 0.28f, 0f);
 
             Vector3 leadHip = root.position + new Vector3(-0.17f * side, 0.91f, 0.02f);
             Vector3 rearHip = root.position + new Vector3(0.17f * side, 0.91f, 0.08f);
             float stride = swinging ? Mathf.SmoothStep(0f, 0.17f, Mathf.Clamp01(swingProgress / 0.45f)) : 0f;
-            Vector3 leadFootPoint = root.position + new Vector3(-0.29f * side, 0.12f, -0.14f - stride);
-            Vector3 rearFootPoint = root.position + new Vector3(0.28f * side, 0.12f, 0.15f);
+            Vector3 leadFootPoint = root.position + new Vector3(-0.34f * side, 0.1f, -0.17f - stride);
+            Vector3 rearFootPoint = root.position + new Vector3(0.34f * side, 0.1f, 0.18f);
             Vector3 leadKnee = Vector3.Lerp(leadHip, leadFootPoint, 0.52f) + new Vector3(-0.025f * side, 0f, -0.06f);
             Vector3 rearKnee = Vector3.Lerp(rearHip, rearFootPoint, 0.52f) + new Vector3(0.025f * side, 0f, 0.055f);
             leadUpperLeg.Pose(leadHip, leadKnee);
@@ -226,12 +229,14 @@ namespace PlasticBallLab.Presentation
             hipsRest = hips.localRotation;
             spineRest = spine.localRotation;
             headRest = head.localRotation;
-            plantUpperLeg = new DrivenBone(model, "LeadUpperLeg", "LeadLowerLeg");
-            plantLowerLeg = new DrivenBone(model, "LeadLowerLeg", "LeadFoot");
-            plantFoot = BlenderPlayerModel.FindBone(model, "LeadFoot");
-            strideUpperLeg = new DrivenBone(model, "RearUpperLeg", "RearLowerLeg");
-            strideLowerLeg = new DrivenBone(model, "RearLowerLeg", "RearFoot");
-            strideFoot = BlenderPlayerModel.FindBone(model, "RearFoot");
+            // Right-handed delivery: the rear/right leg drives from the rubber and
+            // the lead/left leg lifts and strides toward the plate.
+            plantUpperLeg = new DrivenBone(model, "RearUpperLeg", "RearLowerLeg");
+            plantLowerLeg = new DrivenBone(model, "RearLowerLeg", "RearFoot");
+            plantFoot = BlenderPlayerModel.FindBone(model, "RearFoot");
+            strideUpperLeg = new DrivenBone(model, "LeadUpperLeg", "LeadLowerLeg");
+            strideLowerLeg = new DrivenBone(model, "LeadLowerLeg", "LeadFoot");
+            strideFoot = BlenderPlayerModel.FindBone(model, "LeadFoot");
             throwingUpperArm = new DrivenBone(model, "RearUpperArm", "RearForearm");
             throwingForearm = new DrivenBone(model, "RearForearm", "RearHand");
             throwingHand = BlenderPlayerModel.FindBone(model, "RearHand");
@@ -279,17 +284,17 @@ namespace PlasticBallLab.Presentation
             head.localRotation = headRest * Quaternion.Euler(-5f * drive, 8f * drive, 0f);
 
             Vector3 worldRoot = transform.position;
-            Vector3 plantHip = worldRoot + new Vector3(-0.17f, 0.91f, 0f);
-            Vector3 strideHip = worldRoot + new Vector3(0.17f, 0.91f, 0.03f);
-            Vector3 plantFootPoint = worldRoot + new Vector3(-0.18f, 0.07f, -0.04f);
-            Vector3 strideStart = worldRoot + new Vector3(0.2f, 0.07f, 0.04f);
-            Vector3 strideLift = worldRoot + new Vector3(0.28f, 0.74f, 0.2f);
-            Vector3 strideFinish = worldRoot + new Vector3(0.42f, 0.07f, 0.82f);
+            Vector3 plantHip = worldRoot + new Vector3(0.17f, 0.91f, 0f);
+            Vector3 strideHip = worldRoot + new Vector3(-0.17f, 0.91f, 0.03f);
+            Vector3 plantFootPoint = worldRoot + new Vector3(0.24f, 0.07f, -0.06f);
+            Vector3 strideStart = worldRoot + new Vector3(-0.25f, 0.07f, 0.1f);
+            Vector3 strideLift = worldRoot + new Vector3(-0.3f, 0.74f, 0.2f);
+            Vector3 strideFinish = worldRoot + new Vector3(-0.42f, 0.07f, 0.82f);
             float windup = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.28f));
             float stride = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.28f) / 0.48f));
             Vector3 strideFootPoint = Vector3.Lerp(Vector3.Lerp(strideStart, strideLift, windup), strideFinish, stride);
-            Vector3 plantKnee = Vector3.Lerp(plantHip, plantFootPoint, 0.52f) + new Vector3(-0.04f, 0f, -0.03f);
-            Vector3 strideKnee = Vector3.Lerp(strideHip, strideFootPoint, 0.52f) + new Vector3(0.04f, 0.02f, 0.08f);
+            Vector3 plantKnee = Vector3.Lerp(plantHip, plantFootPoint, 0.52f) + new Vector3(0.04f, -0.025f, 0.055f);
+            Vector3 strideKnee = Vector3.Lerp(strideHip, strideFootPoint, 0.52f) + new Vector3(-0.04f, -0.015f, 0.1f);
             plantUpperLeg.Pose(plantHip, plantKnee);
             plantLowerLeg.Pose(plantKnee, plantFootPoint);
             strideUpperLeg.Pose(strideHip, strideKnee);
@@ -301,7 +306,7 @@ namespace PlasticBallLab.Presentation
 
             Vector3 throwShoulder = worldRoot + new Vector3(0.24f, 1.52f, 0f);
             Vector3 gloveShoulder = worldRoot + new Vector3(-0.24f, 1.52f, 0.02f);
-            Vector3 setPoint = worldRoot + new Vector3(0.08f, 1.42f, 0.24f);
+            Vector3 setPoint = worldRoot + new Vector3(0.06f, 1.45f, 0.31f);
             Vector3 cockPoint = submarine
                 ? worldRoot + new Vector3(0.48f, 0.92f, -0.1f)
                 : worldRoot + new Vector3(0.48f, 1.76f, -0.12f);
@@ -310,15 +315,15 @@ namespace PlasticBallLab.Presentation
             handTarget = Vector3.Lerp(handTarget, worldRoot + new Vector3(-0.15f, 0.78f, 0.72f), follow);
             Vector3 actionThrowElbow = Vector3.Lerp(throwShoulder, handTarget, 0.48f)
                 + (submarine ? new Vector3(0.3f, -0.18f, -0.03f) : new Vector3(0.25f, 0.16f, -0.04f));
-            Vector3 setThrowElbow = worldRoot + new Vector3(0.34f, 1.27f, 0.06f);
+            Vector3 setThrowElbow = worldRoot + new Vector3(0.42f, 1.4f, 0.14f);
             Vector3 throwElbow = Vector3.Lerp(setThrowElbow, actionThrowElbow, Mathf.Max(drive, release));
-            Vector3 gloveSet = worldRoot + new Vector3(-0.06f, 1.42f, 0.24f);
+            Vector3 gloveSet = worldRoot + new Vector3(-0.055f, 1.45f, 0.32f);
             Vector3 gloveExtended = worldRoot + new Vector3(-0.43f, 1.28f, 0.62f);
             Vector3 gloveTucked = worldRoot + new Vector3(-0.18f, 1.16f, 0.18f);
             Vector3 gloveTarget = Vector3.Lerp(gloveSet, gloveExtended, drive);
             gloveTarget = Vector3.Lerp(gloveTarget, gloveTucked, release);
             Vector3 actionGloveElbow = Vector3.Lerp(gloveShoulder, gloveTarget, 0.52f) + new Vector3(-0.16f, 0.05f, -0.02f);
-            Vector3 setGloveElbow = worldRoot + new Vector3(-0.34f, 1.27f, 0.06f);
+            Vector3 setGloveElbow = worldRoot + new Vector3(-0.42f, 1.4f, 0.14f);
             Vector3 gloveElbow = Vector3.Lerp(setGloveElbow, actionGloveElbow, Mathf.Max(drive, release));
             throwingUpperArm.Pose(throwShoulder, throwElbow);
             throwingForearm.Pose(throwElbow, handTarget);
