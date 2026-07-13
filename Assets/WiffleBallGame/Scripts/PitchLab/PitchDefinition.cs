@@ -18,6 +18,7 @@ namespace BackyardWiffle.PitchLab
         Cutter,
         Sweeper,
         Slider,
+        SubmarineSlider,
         Slurve,
         TwelveSixCurve,
         Changeup,
@@ -103,6 +104,16 @@ namespace BackyardWiffle.PitchLab
                 case PitchKind.Slider:
                     return Create("Slider", PitchCategory.MlbInspired, "Glove-side break with downward bite.", 25f,
                         new Vector3(36f, -68f, 92f), new Color(0.9f, 0.35f, 0.18f), breaking);
+                case PitchKind.SubmarineSlider:
+                    AerodynamicsConfig submarineSlider = breaking;
+                    submarineSlider.MagnusCoefficient = 0.38f;
+                    submarineSlider.MaximumLiftCoefficient = 0.2f;
+                    return Create("Submarine Slider", PitchCategory.MlbInspired,
+                        "Rogers-style low slot with glove-side sweep and unusually little drop.", 21.5f,
+                        new Vector3(-60f, -85f, 42f), new Color(0.72f, 0.45f, 1f),
+                        WithWake(submarineSlider, 0.03f, new Vector3(-1f, 0.2f, 0f)),
+                        releasePoint: new Vector3(0.72f, 0.4f, -13.1f),
+                        deliveryLabel: "SUBMARINE");
                 case PitchKind.Slurve:
                     return Create("Slurve", PitchCategory.MlbInspired, "A slower diagonal slider-curve hybrid.", 23f,
                         new Vector3(70f, -64f, 38f), new Color(0.85f, 0.3f, 0.62f), breaking);

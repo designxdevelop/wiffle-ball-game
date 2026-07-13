@@ -12,6 +12,7 @@ The Pitch Lab currently provides:
 - A custom aerodynamic force model layered on Unity physics
 - Predictive targeting that compensates for each pitch's break, drag, steady wind, and selected power
 - Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the wiffle riser
+- A Rogers-inspired submarine slider that sweeps glove-side and resists drop from the same low slot
 - Wind and gust simulation
 - A code-generated backyard test scene
 - On-screen controls and a live flight readout

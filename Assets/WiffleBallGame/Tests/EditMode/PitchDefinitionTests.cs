@@ -48,6 +48,18 @@ namespace BackyardWiffle.Tests.EditMode
         }
 
         [Test]
+        public void SubmarineSlider_SweepsAndResistsDropFromLowSlot()
+        {
+            PitchDefinition slider = PitchDefinition.For(PitchKind.SubmarineSlider);
+            Vector3 force = ForceFor(PitchKind.SubmarineSlider, Vector3.zero);
+
+            Assert.That(slider.DeliveryLabel, Is.EqualTo("SUBMARINE"));
+            Assert.That(slider.ReleasePoint.y, Is.InRange(0.3f, 0.5f));
+            Assert.That(force.x, Is.LessThan(-0.05f));
+            Assert.That(force.y, Is.GreaterThan(0.05f));
+        }
+
+        [Test]
         public void Knuckle_RespondsMoreStronglyToTurbulenceThanCurve()
         {
             Vector3 sample = new Vector3(1f, 0f, 0f);
