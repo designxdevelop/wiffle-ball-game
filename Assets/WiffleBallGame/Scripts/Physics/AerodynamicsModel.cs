@@ -27,7 +27,14 @@ namespace BackyardWiffle.Physics
             float area = Mathf.PI * config.BallRadius * config.BallRadius;
             float dynamicPressureArea = 0.5f * airDensity * area * speed * speed;
 
-            Vector3 drag = -travelDirection * (dynamicPressureArea * config.DragCoefficient);
+            Vector3 normalizedAxis = perforationAxis.sqrMagnitude > 0.000001f
+                ? perforationAxis.normalized
+                : Vector3.up;
+            float airflowAlignment = Mathf.Abs(Vector3.Dot(normalizedAxis, -travelDirection));
+            float orientationDrag = config.OrientationDragVariation * (airflowAlignment * 2f - 1f);
+            float effectiveDragCoefficient = Mathf.Max(0f, config.DragCoefficient + orientationDrag);
+
+            Vector3 drag = -travelDirection * (dynamicPressureArea * effectiveDragCoefficient);
 
             Vector3 liftDirection = Vector3.Cross(angularVelocity, relativeVelocity);
             Vector3 lift = Vector3.zero;
@@ -40,12 +47,15 @@ namespace BackyardWiffle.Physics
                 lift = liftDirection.normalized * (dynamicPressureArea * liftCoefficient);
             }
 
-            Vector3 normalizedAxis = perforationAxis.sqrMagnitude > 0.000001f
-                ? perforationAxis.normalized
-                : Vector3.up;
             Vector3 projectedAxis = Vector3.ProjectOnPlane(normalizedAxis, travelDirection);
             Vector3 perforationForce = projectedAxis.sqrMagnitude > 0.000001f
-                ? projectedAxis.normalized * (dynamicPressureArea * config.PerforationCoefficient)
+                ? projectedAxis.normalized
+                    * (dynamicPressureArea * config.PerforationCoefficient * projectedAxis.magnitude)
+                : Vector3.zero;
+
+            Vector3 wakeDirection = Vector3.ProjectOnPlane(config.WakeDirection, travelDirection);
+            Vector3 wakeForce = wakeDirection.sqrMagnitude > 0.000001f
+                ? wakeDirection.normalized * (dynamicPressureArea * config.WakeCoefficient)
                 : Vector3.zero;
 
             float spinSuppression = 1f / (1f + config.BallRadius * angularVelocity.magnitude);
@@ -53,8 +63,7 @@ namespace BackyardWiffle.Physics
             Vector3 turbulence = boundedTurbulence
                 * (dynamicPressureArea * config.TurbulenceCoefficient * spinSuppression);
 
-            return drag + lift + perforationForce + turbulence;
+            return drag + lift + perforationForce + wakeForce + turbulence;
         }
     }
 }
-

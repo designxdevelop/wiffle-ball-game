@@ -11,6 +11,8 @@ namespace BackyardWiffle.Physics
 
         private Rigidbody body;
         private Vector3 lastAerodynamicForce;
+        private Vector3 turbulencePhase;
+        private Vector3 turbulenceFrequency;
 
         public Vector3 LastAerodynamicForce => lastAerodynamicForce;
 
@@ -21,6 +23,15 @@ namespace BackyardWiffle.Physics
             {
                 aerodynamics = AerodynamicsConfig.PrototypeDefault;
             }
+
+            turbulencePhase = new Vector3(
+                Random.Range(0f, 100f),
+                Random.Range(0f, 100f),
+                Random.Range(0f, 100f));
+            turbulenceFrequency = new Vector3(
+                Random.Range(4.8f, 9.5f),
+                Random.Range(3.8f, 8.4f),
+                Random.Range(5.2f, 10.2f));
         }
 
         public void Configure(WindField field, AerodynamicsConfig config)
@@ -48,13 +59,15 @@ namespace BackyardWiffle.Physics
             body.AddTorque(-body.angularVelocity * angularDamping, ForceMode.Force);
         }
 
-        private static Vector3 SampleTurbulence(Vector3 position, float time)
+        private Vector3 SampleTurbulence(Vector3 position, float time)
         {
-            float x = Mathf.Sin(time * 8.7f + position.z * 1.9f);
-            float y = Mathf.Sin(time * 6.1f + position.x * 2.3f + 1.7f) * 0.35f;
-            float z = Mathf.Sin(time * 7.3f + position.y * 2.9f + 3.1f);
-            return new Vector3(x, y, z);
+            float x = Mathf.Sin(time * turbulenceFrequency.x + position.z * 1.7f + turbulencePhase.x);
+            float y = Mathf.Sin(time * turbulenceFrequency.y + position.z * 1.1f + turbulencePhase.y);
+            float z = Mathf.Sin(time * turbulenceFrequency.z + position.y * 2.3f + turbulencePhase.z) * 0.25f;
+
+            float slowX = Mathf.Sin(time * 2.1f + turbulencePhase.z) * 0.45f;
+            float slowY = Mathf.Sin(time * 1.7f + turbulencePhase.x) * 0.45f;
+            return Vector3.ClampMagnitude(new Vector3(x + slowX, y + slowY, z), 1f);
         }
     }
 }
-

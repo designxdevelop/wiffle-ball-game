@@ -12,16 +12,21 @@ namespace BackyardWiffle.Physics
         [Min(0f)] public float MaximumLiftCoefficient;
         [Min(0f)] public float PerforationCoefficient;
         [Min(0f)] public float TurbulenceCoefficient;
+        [Min(0f)] public float OrientationDragVariation;
+        [Min(0f)] public float WakeCoefficient;
+        public Vector3 WakeDirection;
 
         public static AerodynamicsConfig PrototypeDefault => new AerodynamicsConfig
         {
             BallRadius = 0.0365f,
-            DragCoefficient = 0.62f,
-            MagnusCoefficient = 1.15f,
-            MaximumLiftCoefficient = 0.42f,
-            PerforationCoefficient = 0.16f,
-            TurbulenceCoefficient = 0.12f
+            DragCoefficient = 0.42f,
+            MagnusCoefficient = 0.38f,
+            MaximumLiftCoefficient = 0.2f,
+            PerforationCoefficient = 0.015f,
+            TurbulenceCoefficient = 0.015f,
+            OrientationDragVariation = 0f,
+            WakeCoefficient = 0f,
+            WakeDirection = Vector3.zero
         };
     }
 }
-

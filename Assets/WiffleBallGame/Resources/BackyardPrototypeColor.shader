@@ -7,14 +7,21 @@ Shader "BackyardWiffle/PrototypeColor"
 
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Tags
+        {
+            "RenderType" = "Opaque"
+            "Queue" = "Geometry"
+            "RenderPipeline" = "UniversalPipeline"
+        }
 
         Pass
         {
-            CGPROGRAM
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
             #pragma vertex VertexProgram
             #pragma fragment FragmentProgram
-            #include "UnityCG.cginc"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct VertexInput
             {
@@ -26,21 +33,22 @@ Shader "BackyardWiffle/PrototypeColor"
                 float4 position : SV_POSITION;
             };
 
-            fixed4 _Color;
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Color;
+            CBUFFER_END
 
             VertexOutput VertexProgram(VertexInput input)
             {
                 VertexOutput output;
-                output.position = UnityObjectToClipPos(input.vertex);
+                output.position = TransformObjectToHClip(input.vertex.xyz);
                 return output;
             }
 
-            fixed4 FragmentProgram(VertexOutput input) : SV_Target
+            half4 FragmentProgram(VertexOutput input) : SV_Target
             {
                 return _Color;
             }
-            ENDCG
+            ENDHLSL
         }
     }
 }
-

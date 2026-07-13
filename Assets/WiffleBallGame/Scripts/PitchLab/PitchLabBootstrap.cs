@@ -22,13 +22,13 @@ namespace BackyardWiffle.PitchLab
             if (initialized) return;
             initialized = true;
 
-            CreateEnvironment();
+            Transform aimReticle = CreateEnvironment();
             WindField wind = new GameObject("Wind Field").AddComponent<WindField>();
             PitchLabController controller = gameObject.AddComponent<PitchLabController>();
-            controller.Initialize(wind);
+            controller.Initialize(wind, aimReticle);
         }
 
-        private static void CreateEnvironment()
+        private static Transform CreateEnvironment()
         {
             RenderSettings.ambientLight = new Color(0.48f, 0.54f, 0.62f);
 
@@ -46,6 +46,28 @@ namespace BackyardWiffle.PitchLab
 
             CreateStrikeZone();
             CreateCamera();
+            return CreateAimReticle();
+        }
+
+        private static Transform CreateAimReticle()
+        {
+            GameObject reticle = new GameObject("Aim Reticle");
+            reticle.transform.position = new Vector3(0f, 1.05f, 0.08f);
+
+            CreateReticlePiece(reticle.transform, new Vector3(0f, 0f, 0f), new Vector3(0.24f, 0.025f, 0.025f));
+            CreateReticlePiece(reticle.transform, new Vector3(0f, 0f, 0f), new Vector3(0.025f, 0.24f, 0.025f));
+            return reticle.transform;
+        }
+
+        private static void CreateReticlePiece(Transform parent, Vector3 localPosition, Vector3 scale)
+        {
+            GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            piece.name = "Aim Reticle Piece";
+            piece.transform.SetParent(parent, false);
+            piece.transform.localPosition = localPosition;
+            piece.transform.localScale = scale;
+            piece.GetComponent<Collider>().enabled = false;
+            piece.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.2f, 1f, 0.9f));
         }
 
         private static void CreateStrikeZone()
@@ -76,6 +98,9 @@ namespace BackyardWiffle.PitchLab
             GameObject cameraObject = new GameObject("Pitch Lab Camera");
             Camera camera = cameraObject.AddComponent<Camera>();
             camera.fieldOfView = 48f;
+            camera.allowHDR = false;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.32f, 0.65f, 0.86f);
             cameraObject.transform.position = new Vector3(2.4f, 2.6f, -15.8f);
             cameraObject.transform.LookAt(new Vector3(0f, 1.05f, 0f));
             cameraObject.AddComponent<AudioListener>();

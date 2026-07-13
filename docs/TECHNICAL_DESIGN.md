@@ -4,7 +4,7 @@
 
 - Unity 6
 - C# runtime code
-- Built-in render pipeline for the earliest prototype; choose the final render pipeline at the vertical-slice art test
+- Universal Render Pipeline (URP 17.5), selected early because Unity 6.5 deprecates the Built-In Render Pipeline
 - Windows and macOS standalone builds
 - Fixed-timestep gameplay simulation
 
@@ -103,4 +103,3 @@ Unity physics should not be assumed deterministic across machines. A future onli
 - Golden trajectory captures for tuned pitch presets
 - Automated checks for tunneling at supported ball and bat speeds
 - Human playtests as the release gate for feel
-

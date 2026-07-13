@@ -3,6 +3,8 @@ using BackyardWiffle.PitchLab;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace BackyardWiffle.Editor
@@ -12,10 +14,13 @@ namespace BackyardWiffle.Editor
     {
         private const string SceneDirectory = "Assets/Scenes";
         private const string ScenePath = SceneDirectory + "/PitchLab.unity";
+        private const string SettingsDirectory = "Assets/Settings";
+        private const string RendererPath = SettingsDirectory + "/BackyardBallRenderer.asset";
+        private const string PipelinePath = SettingsDirectory + "/BackyardBallURP.asset";
 
         static PitchLabProjectSetup()
         {
-            EditorApplication.delayCall += CreateSceneIfMissing;
+            EditorApplication.delayCall += SetupProject;
         }
 
         [MenuItem("Wiffle Ball/Create Pitch Lab Scene")]
@@ -41,7 +46,69 @@ namespace BackyardWiffle.Editor
                 CreateScene();
             }
         }
+
+        private static void SetupProject()
+        {
+            EnsureUrpConfigured();
+            CreateSceneIfMissing();
+        }
+
+        private static void EnsureUrpConfigured()
+        {
+            if (!AssetDatabase.IsValidFolder(SettingsDirectory))
+            {
+                AssetDatabase.CreateFolder("Assets", "Settings");
+            }
+
+            UniversalRenderPipelineAsset pipeline =
+                AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelinePath);
+            if (pipeline == null)
+            {
+                pipeline = UniversalRenderPipelineAsset.Create();
+                AssetDatabase.CreateAsset(pipeline, PipelinePath);
+            }
+
+            // Keep the prototype capture-friendly on Apple Silicon. HDR and the SRP
+            // batcher can be enabled again once the art pipeline replaces the small
+            // runtime-created materials used by the pitch lab.
+            pipeline.supportsHDR = false;
+            pipeline.useSRPBatcher = false;
+
+            UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
+            if (renderer == null || renderer.postProcessData == null)
+            {
+                if (renderer != null)
+                {
+                    AssetDatabase.DeleteAsset(RendererPath);
+                }
+
+                ScriptableRendererData initializedRenderer = pipeline.LoadBuiltinRendererData();
+                string initializedPath = AssetDatabase.GetAssetPath(initializedRenderer);
+                if (initializedPath != RendererPath)
+                {
+                    string moveError = AssetDatabase.MoveAsset(initializedPath, RendererPath);
+                    if (!string.IsNullOrEmpty(moveError))
+                    {
+                        Debug.LogError($"Could not move initialized URP renderer: {moveError}");
+                    }
+                }
+            }
+
+            if (GraphicsSettings.defaultRenderPipeline != pipeline)
+            {
+                GraphicsSettings.defaultRenderPipeline = pipeline;
+            }
+
+            int previousQualityLevel = QualitySettings.GetQualityLevel();
+            for (int qualityLevel = 0; qualityLevel < QualitySettings.names.Length; qualityLevel++)
+            {
+                QualitySettings.SetQualityLevel(qualityLevel, false);
+                QualitySettings.renderPipeline = pipeline;
+            }
+            QualitySettings.SetQualityLevel(previousQualityLevel, false);
+
+            AssetDatabase.SaveAssets();
+        }
     }
 }
 #endif
-

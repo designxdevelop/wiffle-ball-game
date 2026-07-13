@@ -10,30 +10,61 @@ The Pitch Lab currently provides:
 
 - Four pitch presets: curve, riser, drop, and knuckle
 - A custom aerodynamic force model layered on Unity physics
+- Predictive targeting that compensates for each pitch's break, drag, steady wind, and selected power
+- Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the wiffle riser
 - Wind and gust simulation
 - A code-generated backyard test scene
 - On-screen controls and a live flight readout
 - Edit-mode tests for the aerodynamic model
+- Unity 6.5's Universal Render Pipeline
 
 Controls:
 
 | Input | Action |
 | --- | --- |
-| `1`–`4` | Select pitch |
+| `[` / `]` | Browse the complete pitch catalog |
+| `1`–`4` | Quick-select four-seam, sweeper, 12–6 curve, or wiffle riser |
+| `W` / `A` / `S` / `D` | Move the visible aim reticle |
+| `Q` / `E` | Decrease or increase pitch power |
 | `Space` | Throw selected pitch |
 | `Left` / `Right` | Change crosswind |
 | `R` | Reset wind |
+| `C` | Clear retained comparison trails |
 
 ## Opening the project
 
 1. Install Unity Hub.
-2. Install Unity `6000.0.79f1` (Unity Hub and this editor are installed on the current development Mac).
+2. Install Unity `6000.5.3f1` (Unity Hub and this editor are installed on the current development Mac).
 3. In Unity Hub, choose **Add project from disk** and select this repository.
 4. Allow Unity to import the project.
 5. Open `Assets/Scenes/PitchLab.unity` if it is not opened automatically.
 6. Enter Play mode.
 
 The scene is generated on the first successful Unity import by `PitchLabProjectSetup`. It can also be regenerated from **Wiffle Ball → Create Pitch Lab Scene**.
+
+## Demoing the Pitch Lab
+
+### In the Unity editor
+
+1. Open Unity Hub and select this project.
+2. Confirm Hub opens it with Unity `6000.5.3f1`.
+3. In the Project panel, open `Assets/Scenes/PitchLab.unity`.
+4. Press the Play button at the top of the editor.
+5. Click once inside the Game view so it receives keyboard input.
+6. Use `[` and `]` to browse the pitch catalog (or `1`–`4` for quick slots), then press `Space` to throw.
+7. Use the left and right arrow keys to change the crosswind, and `R` to reset it.
+
+Try the same pitch several times with different crosswinds, then compare its trail with the other pitch families. Exit Play mode before editing the scene.
+
+### As a standalone Mac app
+
+Build the app with:
+
+```sh
+./scripts/build-macos.sh
+```
+
+Then open `Builds/BackyardBallPrototype.app`. The standalone app uses the same controls and does not require the Unity editor to remain open.
 
 ## Project map
 

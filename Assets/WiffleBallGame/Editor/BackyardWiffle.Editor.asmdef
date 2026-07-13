@@ -2,10 +2,11 @@
   "name": "BackyardWiffle.Editor",
   "rootNamespace": "BackyardWiffle.Editor",
   "references": [
-    "BackyardWiffle.Runtime"
+    "BackyardWiffle.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
   ],
   "includePlatforms": [
     "Editor"
   ]
 }
-
