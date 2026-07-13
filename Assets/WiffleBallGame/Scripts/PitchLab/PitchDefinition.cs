@@ -76,6 +76,37 @@ namespace PlasticBallLab.PitchLab
             ? "MLB-INSPIRED"
             : "PLASTIC-BALL ORIGINAL";
 
+        public PitchDefinition WithPitcherHandedness(bool leftHanded)
+        {
+            if (!leftHanded) return this;
+
+            AerodynamicsConfig mirroredAerodynamics = Aerodynamics;
+            mirroredAerodynamics.WakeDirection = MirrorPolarVector(mirroredAerodynamics.WakeDirection);
+            return new PitchDefinition(
+                Name,
+                Category,
+                Description,
+                Speed,
+                MirrorAxialVector(Spin),
+                MirrorPolarVector(InitialPerforationAxis),
+                MirrorPolarVector(ReleasePoint),
+                DeliveryLabel,
+                TrailColor,
+                mirroredAerodynamics);
+        }
+
+        private static Vector3 MirrorPolarVector(Vector3 value)
+        {
+            return new Vector3(-value.x, value.y, value.z);
+        }
+
+        private static Vector3 MirrorAxialVector(Vector3 value)
+        {
+            // Spin is an axial vector: reflecting a right-handed delivery across
+            // the center line reverses its Y/Z components, not its X component.
+            return new Vector3(value.x, -value.y, -value.z);
+        }
+
         public static PitchDefinition For(PitchKind kind)
         {
             AerodynamicsConfig fastball = MlbFastballConfig();

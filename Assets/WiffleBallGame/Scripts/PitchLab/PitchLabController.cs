@@ -21,20 +21,23 @@ namespace PlasticBallLab.PitchLab
         private PrototypePitcherRig pitcherRig;
         private Coroutine deliveryRoutine;
         private bool isDelivering;
+        private bool leftHanded;
 
         private const float VisualReleaseDelay = 0.36f;
 
         public event System.Action<GameObject> PitchThrown;
 
         public GameObject ActiveBall => activeBall;
+        public bool LeftHanded => leftHanded;
         public bool PlayerInputEnabled { get; set; } = true;
 
         public void Initialize(WindField field, Transform reticle)
         {
             windField = field;
             aimReticle = reticle;
-            currentDefinition = PitchDefinition.For(PitchDefinition.Catalog[selectedPitchIndex]);
             pitcherRig = FindAnyObjectByType<PrototypePitcherRig>();
+            RefreshCurrentDefinition();
+            pitcherRig?.SetLeftHanded(leftHanded);
             UpdateAimReticle();
         }
 
@@ -45,6 +48,11 @@ namespace PlasticBallLab.PitchLab
                 HandlePitchSelection();
                 HandleAimAndPowerInput();
                 HandleWindInput();
+
+                if (Input.GetKeyDown(KeyCode.H) && !isDelivering)
+                {
+                    SetPitcherHandedness(!leftHanded);
+                }
 
                 if (Input.GetKeyDown(KeyCode.Space))
                 {
@@ -98,12 +106,28 @@ namespace PlasticBallLab.PitchLab
             if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPitch(PitchKind.TwelveSixCurve);
             if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.PlasticRiser);
             if (Input.GetKeyDown(KeyCode.Alpha5)) SelectPitch(PitchKind.SubmarineSlider);
-            currentDefinition = PitchDefinition.For(PitchDefinition.Catalog[selectedPitchIndex]);
+            RefreshCurrentDefinition();
         }
 
         private void SelectPitch(PitchKind kind)
         {
             selectedPitchIndex = System.Array.IndexOf(PitchDefinition.Catalog, kind);
+        }
+
+        public void SetPitcherHandedness(bool useLeftHand)
+        {
+            if (isDelivering) return;
+
+            leftHanded = useLeftHand;
+            RefreshCurrentDefinition();
+            pitcherRig?.SetLeftHanded(leftHanded);
+        }
+
+        private void RefreshCurrentDefinition()
+        {
+            currentDefinition = PitchDefinition
+                .For(PitchDefinition.Catalog[selectedPitchIndex])
+                .WithPitcherHandedness(leftHanded);
         }
 
         private void HandleWindInput()
@@ -209,7 +233,7 @@ namespace PlasticBallLab.PitchLab
         public void ThrowComputerPitch(PitchKind kind, Vector2 computerAim, float computerPower)
         {
             SelectPitch(kind);
-            currentDefinition = PitchDefinition.For(kind);
+            RefreshCurrentDefinition();
             aimOffset = new Vector2(
                 Mathf.Clamp(computerAim.x, -1.25f, 1.25f),
                 Mathf.Clamp(computerAim.y, -0.65f, 1.1f));
@@ -253,9 +277,9 @@ namespace PlasticBallLab.PitchLab
             Rect panel = new Rect(24f, 22f, 530f, 288f);
             BackyardHud.Panel(panel, PlayerInputEnabled ? "Player pitching" : "CPU pitching", currentDefinition.Name);
             BackyardHud.MutedLabel(new Rect(46f, 78f, 480f, 24f),
-                $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
+                $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {(leftHanded ? "LEFTY" : "RIGHTY")}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
             BackyardHud.Label(new Rect(46f, 106f, 480f, 26f), currentDefinition.Description);
-            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "[ / ] BROWSE    1–5 QUICK SELECT    SPACE THROW");
+            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "[ / ] BROWSE    1–5 QUICK    H HAND    SPACE THROW");
             BackyardHud.Label(new Rect(46f, 166f, 420f, 25f),
                 $"TARGET   X {aimOffset.x:+0.00;-0.00;0.00}    Y {aimOffset.y:+0.00;-0.00;0.00}   ·   WASD");
             BackyardHud.Label(new Rect(46f, 198f, 210f, 25f), $"POWER  {power * 100f:0}%");

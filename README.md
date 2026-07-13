@@ -24,6 +24,7 @@ The combined Pitch and Batting Lab currently provides:
 - High-contrast spinning seams and perforations for batter-side depth judgment
 - Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
 - Original Blender-generated, skinned stylized pitcher and batter models with bone-driven ready stances, handed grip, swing, windup, lead-leg stride, release, and follow-through
+- Left- and right-handed batting and pitching; pitcher handedness mirrors release slots and horizontal pitch movement while preserving vertical break
 - Pitch physics release synchronized to the visual delivery release point
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline
@@ -41,7 +42,7 @@ Controls:
 | `F` / left click | Contact swing while batting |
 | `G` / right click | Power swing |
 | `B` | Bunt |
-| `H` | Switch left- or right-handed batting stance |
+| `H` | Switch left- or right-handed batter/pitcher for the role you control |
 | `Enter` | Reset the current at-bat |
 | `Tab` | Switch the player-controlled side (batter or pitcher) |
 | `Left` / `Right` | Change crosswind |

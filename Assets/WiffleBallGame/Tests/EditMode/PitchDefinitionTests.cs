@@ -11,6 +11,11 @@ namespace PlasticBallLab.Tests.EditMode
         private static Vector3 ForceFor(PitchKind kind, Vector3 turbulence)
         {
             PitchDefinition pitch = PitchDefinition.For(kind);
+            return ForceFor(pitch, turbulence);
+        }
+
+        private static Vector3 ForceFor(PitchDefinition pitch, Vector3 turbulence)
+        {
             return AerodynamicsModel.CalculateForce(
                 new Vector3(0f, 0f, 22f),
                 pitch.Spin,
@@ -18,6 +23,33 @@ namespace PlasticBallLab.Tests.EditMode
                 Vector3.zero,
                 turbulence,
                 pitch.Aerodynamics);
+        }
+
+        [TestCase(PitchKind.Sweeper)]
+        [TestCase(PitchKind.Sinker)]
+        [TestCase(PitchKind.PerforatedScrewball)]
+        public void LeftHandedDelivery_MirrorsHorizontalBreakAndPreservesVerticalBreak(PitchKind kind)
+        {
+            PitchDefinition rightHanded = PitchDefinition.For(kind);
+            PitchDefinition leftHanded = rightHanded.WithPitcherHandedness(true);
+            Vector3 rightForce = ForceFor(rightHanded, Vector3.zero);
+            Vector3 leftForce = ForceFor(leftHanded, Vector3.zero);
+
+            Assert.That(leftForce.x, Is.EqualTo(-rightForce.x).Within(0.0001f));
+            Assert.That(leftForce.y, Is.EqualTo(rightForce.y).Within(0.0001f));
+        }
+
+        [Test]
+        public void LeftHandedDelivery_MirrorsLowSlotReleaseAndSpin()
+        {
+            PitchDefinition rightHanded = PitchDefinition.For(PitchKind.SubmarineSlider);
+            PitchDefinition leftHanded = rightHanded.WithPitcherHandedness(true);
+
+            Assert.That(leftHanded.ReleasePoint.x, Is.EqualTo(-rightHanded.ReleasePoint.x).Within(0.0001f));
+            Assert.That(leftHanded.ReleasePoint.y, Is.EqualTo(rightHanded.ReleasePoint.y).Within(0.0001f));
+            Assert.That(leftHanded.Spin.x, Is.EqualTo(rightHanded.Spin.x).Within(0.0001f));
+            Assert.That(leftHanded.Spin.y, Is.EqualTo(-rightHanded.Spin.y).Within(0.0001f));
+            Assert.That(leftHanded.Spin.z, Is.EqualTo(-rightHanded.Spin.z).Within(0.0001f));
         }
 
         [Test]
@@ -89,6 +121,30 @@ namespace PlasticBallLab.Tests.EditMode
                 target,
                 wind,
                 0.9f);
+            Vector3 crossing = PitchTrajectorySolver.PredictPlateCrossing(
+                pitch,
+                release,
+                initialVelocity,
+                wind);
+
+            Assert.That(crossing.x, Is.EqualTo(target.x).Within(0.04f));
+            Assert.That(crossing.y, Is.EqualTo(target.y).Within(0.04f));
+        }
+
+        [TestCaseSource(nameof(AllPitchKinds))]
+        public void LeftHandedPredictiveAim_CrossesAtSelectedTarget(PitchKind kind)
+        {
+            PitchDefinition pitch = PitchDefinition.For(kind).WithPitcherHandedness(true);
+            Vector3 release = pitch.ReleasePoint;
+            Vector3 target = new Vector3(-0.25f, 1.15f, 0f);
+            Vector3 wind = new Vector3(-1.2f, 0f, 0f);
+
+            Vector3 initialVelocity = PitchTrajectorySolver.SolveInitialVelocity(
+                pitch,
+                release,
+                target,
+                wind,
+                0.92f);
             Vector3 crossing = PitchTrajectorySolver.PredictPlateCrossing(
                 pitch,
                 release,

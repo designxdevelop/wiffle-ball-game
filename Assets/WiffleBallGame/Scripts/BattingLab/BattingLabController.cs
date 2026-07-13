@@ -49,6 +49,8 @@ namespace PlasticBallLab.BattingLab
         private Vector3 previousMousePosition;
         private BattingLabCameraController cameraController;
         private float contactFlashAlpha;
+        private bool missResolved;
+        private float missFinishHold;
 
         public event System.Action<SwingType> SwingStarted;
         public event System.Action<BattingContactResult> ContactResolved;
@@ -76,9 +78,17 @@ namespace PlasticBallLab.BattingLab
         private void Update()
         {
             contactFlashAlpha = Mathf.MoveTowards(contactFlashAlpha, 0f, Time.unscaledDeltaTime * 0.85f);
-            if (swinging && contacted)
+            if (swinging && !contacted && !missResolved)
+            {
+                AdvanceActiveSwing();
+            }
+            else if (swinging && contacted)
             {
                 AdvancePostContactSwing();
+            }
+            else if (swinging && missResolved && currentSwingType != SwingType.Bunt)
+            {
+                AdvanceMissFinish();
             }
             if (PlayerInputEnabled && !swinging)
             {
@@ -113,15 +123,6 @@ namespace PlasticBallLab.BattingLab
 
         private void FixedUpdate()
         {
-            previousBatBase = currentBatBase;
-            previousBatTip = currentBatTip;
-
-            if (swinging && !contacted)
-            {
-                swingProgress = Mathf.Min(1f, swingProgress + Time.fixedDeltaTime / CurrentSwingDuration());
-            }
-            UpdateBatPose();
-
             if (trackedBall != null && !contacted && !pitchComplete)
             {
                 Rigidbody body = trackedBall.GetComponent<Rigidbody>();
@@ -146,10 +147,37 @@ namespace PlasticBallLab.BattingLab
                 }
             }
 
+            previousBatBase = currentBatBase;
+            previousBatTip = currentBatTip;
+
             if (swinging && !contacted && swingProgress >= 1f)
             {
+                if (!missResolved)
+                {
+                    missResolved = true;
+                    ResolveMiss();
+                }
+
+                if (currentSwingType == SwingType.Bunt)
+                {
+                    swinging = false;
+                }
+            }
+        }
+
+        private void AdvanceActiveSwing()
+        {
+            swingProgress = Mathf.Min(1f, swingProgress + Time.unscaledDeltaTime / CurrentSwingDuration());
+            UpdateBatPose();
+        }
+
+        private void AdvanceMissFinish()
+        {
+            missFinishHold -= Time.unscaledDeltaTime;
+            UpdateBatPose();
+            if (missFinishHold <= 0f)
+            {
                 swinging = false;
-                ResolveMiss();
             }
         }
 
@@ -219,6 +247,8 @@ namespace PlasticBallLab.BattingLab
             swinging = true;
             contacted = false;
             swingProgress = 0f;
+            missResolved = false;
+            missFinishHold = 0.24f;
             hasResult = false;
             timingFeedback = $"{FormatSwingType(swingType)} SWING";
             contactFeedback = "...";
@@ -283,24 +313,18 @@ namespace PlasticBallLab.BattingLab
                     ? Mathf.SmoothStep(-125f, 0f, buntProgress)
                     : Mathf.SmoothStep(-55f, -180f, buntProgress);
             }
-            else if (swingProgress <= contactPhase)
+            else
             {
                 float startYaw = leftHanded
                     ? (currentSwingType == SwingType.Power ? -138f : -125f)
                     : (currentSwingType == SwingType.Power ? -42f : -55f);
-                yaw = leftHanded
-                    ? Mathf.SmoothStep(startYaw, 0f, swingProgress / contactPhase)
-                    : Mathf.SmoothStep(startYaw, -180f, swingProgress / contactPhase);
-            }
-            else
-            {
                 float finishYaw = leftHanded
-                    ? (currentSwingType == SwingType.Power ? 120f : 85f)
-                    : (currentSwingType == SwingType.Power ? -300f : -265f);
-                float followProgress = (swingProgress - contactPhase) / (1f - contactPhase);
-                yaw = leftHanded
-                    ? Mathf.SmoothStep(0f, finishYaw, followProgress)
-                    : Mathf.SmoothStep(-180f, finishYaw, followProgress);
+                    ? (currentSwingType == SwingType.Power ? 96f : 88f)
+                    : (currentSwingType == SwingType.Power ? -276f : -267f);
+                // Keep one continuous angular curve through the nominal contact
+                // phase. Two separate eased curves visibly stopped and restarted
+                // there whenever the bat missed the ball.
+                yaw = Mathf.SmoothStep(startYaw, finishYaw, swingProgress);
             }
             float contactLoft = currentSwingType == SwingType.Bunt ? 2f : currentSwingType == SwingType.Power ? 12f : 8f;
             float finishLoft = currentSwingType == SwingType.Power ? 34f : 25f;
@@ -321,7 +345,7 @@ namespace PlasticBallLab.BattingLab
                 contactPivot.x *= -1f;
             }
             contactPivot += new Vector3(committedAimOffset.x, committedAimOffset.y, 0f);
-            float alignment = swinging ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(swingProgress / contactPhase)) : 0f;
+            float alignment = swinging ? Mathf.Clamp01(swingProgress / contactPhase) : 0f;
             Vector3 aimedPivot = Vector3.Lerp(loadPivot, contactPivot, alignment);
             if (swinging && swingProgress > contactPhase && currentSwingType != SwingType.Bunt)
             {
@@ -329,7 +353,7 @@ namespace PlasticBallLab.BattingLab
                     (currentSwingType == SwingType.Power ? 0.96f : 0.88f) * (leftHanded ? -1f : 1f),
                     currentSwingType == SwingType.Power ? 1.38f : 1.27f,
                     currentSwingType == SwingType.Power ? 0.68f : 0.57f);
-                float followProgress = Mathf.SmoothStep(0f, 1f, (swingProgress - contactPhase) / (1f - contactPhase));
+                float followProgress = (swingProgress - contactPhase) / (1f - contactPhase);
                 aimedPivot = Vector3.Lerp(contactPivot, followPivot, followProgress);
             }
             currentBatBase = aimedPivot;
@@ -490,6 +514,8 @@ namespace PlasticBallLab.BattingLab
             contacted = false;
             pitchComplete = false;
             swingProgress = 0f;
+            missResolved = false;
+            missFinishHold = 0f;
             hasResult = false;
             timingFeedback = "READY";
             contactFeedback = "THROW A PITCH";
