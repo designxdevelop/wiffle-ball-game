@@ -82,6 +82,18 @@ Build the app with:
 
 Then open `Builds/BackyardBallPrototype.app`. The standalone app uses the same controls and does not require the Unity editor to remain open.
 
+### As a standalone Windows app
+
+The development Mac can cross-build the Windows version. In Unity Hub, find Unity `6000.5.3f1`, choose **Add modules**, and install **Windows Build Support (Mono)**. Then run:
+
+```sh
+./scripts/build-windows.sh
+```
+
+The build is written to `Builds/Windows/` with `BackyardBallPrototype.exe`. Copy or zip the entire `Builds/Windows/` folder when moving it to a Windows machine; the generated data folder and Unity runtime files beside the `.exe` are required.
+
+To build through the Unity editor instead, open **File → Build Profiles**, select **Windows**, choose **Switch Platform**, set the architecture to **Intel 64-bit**, and build into `Builds/Windows/`. If Windows is unavailable in Build Profiles, install the Windows Build Support module through Unity Hub first.
+
 ## Project map
 
 - `docs/GAME_VISION.md` — product identity and design pillars
@@ -103,6 +115,12 @@ Create a local macOS build:
 
 ```sh
 ./scripts/build-macos.sh
+```
+
+Create a Windows 64-bit build from macOS after installing Unity's Windows Build Support module:
+
+```sh
+./scripts/build-windows.sh
 ```
 
 Tests are also available in **Window → General → Test Runner → EditMode** inside the editor.

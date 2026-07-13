@@ -464,7 +464,7 @@ namespace BackyardWiffle.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.36f;
+                case SwingType.Power: return 0.32f;
                 case SwingType.Bunt: return 0.42f;
                 default: return 0.29f;
             }
@@ -474,7 +474,7 @@ namespace BackyardWiffle.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.022f;
+                case SwingType.Power: return 0.043f;
                 case SwingType.Bunt: return 0.065f;
                 default: return 0.048f;
             }
