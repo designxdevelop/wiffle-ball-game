@@ -6,7 +6,7 @@ The project is currently in pre-production and begins with a **Pitch Lab**: a de
 
 ## Current prototype
 
-The Pitch Lab currently provides:
+The combined Pitch and Batting Lab currently provides:
 
 - Four pitch presets: curve, riser, drop, and knuckle
 - A custom aerodynamic force model layered on Unity physics
@@ -16,6 +16,14 @@ The Pitch Lab currently provides:
 - Wind and gust simulation
 - A code-generated backyard test scene
 - On-screen controls and a live flight readout
+- A batter's-eye camera and one-button swing
+- Swept bat contact that catches fast pitches between physics frames
+- Early, perfect, and late timing plus five contact-quality outcomes
+- Exit velocity, launch angle, and excellent-contact slow motion
+- Rapid at-bat reset for pitch-after-pitch testing
+- High-contrast spinning seams and perforations for batter-side depth judgment
+- Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
+- Rough pitcher and handed batter blockouts with a two-hand loaded batting pose
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline
 
@@ -25,9 +33,16 @@ Controls:
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
 | `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, wiffle riser, or submarine slider |
-| `W` / `A` / `S` / `D` | Move the visible aim reticle |
+| `W` / `A` / `S` / `D` | Aim the pitch or bat, depending on the controlled side |
 | `Q` / `E` | Decrease or increase pitch power |
-| `Space` | Throw selected pitch |
+| `Space` | Throw a pitch or contact swing, depending on the controlled side |
+| `1` / `2` / `3` | Select contact, power, or bunt while batting |
+| `F` / left click | Contact swing while batting |
+| `G` / right click | Power swing |
+| `B` | Bunt |
+| `H` | Switch left- or right-handed batting stance |
+| `Enter` | Reset the current at-bat |
+| `Tab` | Switch the player-controlled side (batter or pitcher) |
 | `Left` / `Right` | Change crosswind |
 | `R` | Reset wind |
 | `C` | Clear retained comparison trails |

@@ -6,7 +6,7 @@ namespace BackyardWiffle.Physics
     public sealed class AerodynamicBall : MonoBehaviour
     {
         [SerializeField] private AerodynamicsConfig aerodynamics = default;
-        [SerializeField, Min(0f)] private float angularDamping = 0.08f;
+        [SerializeField, Min(0f)] private float spinDecayPerSecond = 0.08f;
         [SerializeField] private WindField windField;
 
         private Rigidbody body;
@@ -40,6 +40,16 @@ namespace BackyardWiffle.Physics
             aerodynamics = config;
         }
 
+        public void ConfigureForBattedBall()
+        {
+            aerodynamics.DragCoefficient = Mathf.Min(aerodynamics.DragCoefficient, 0.27f);
+            aerodynamics.MagnusCoefficient = Mathf.Min(aerodynamics.MagnusCoefficient, 0.2f);
+            aerodynamics.MaximumLiftCoefficient = Mathf.Min(aerodynamics.MaximumLiftCoefficient, 0.12f);
+            aerodynamics.PerforationCoefficient = Mathf.Min(aerodynamics.PerforationCoefficient, 0.006f);
+            aerodynamics.TurbulenceCoefficient = Mathf.Min(aerodynamics.TurbulenceCoefficient, 0.004f);
+            aerodynamics.WakeCoefficient = 0f;
+        }
+
         private void FixedUpdate()
         {
             Vector3 wind = windField != null
@@ -56,7 +66,7 @@ namespace BackyardWiffle.Physics
                 aerodynamics);
 
             body.AddForce(lastAerodynamicForce, ForceMode.Force);
-            body.AddTorque(-body.angularVelocity * angularDamping, ForceMode.Force);
+            body.angularVelocity *= Mathf.Exp(-spinDecayPerSecond * Time.fixedDeltaTime);
         }
 
         private Vector3 SampleTurbulence(Vector3 position, float time)

@@ -18,6 +18,11 @@ namespace BackyardWiffle.PitchLab
         private Vector2 aimOffset;
         private float power = 1f;
 
+        public event System.Action<GameObject> PitchThrown;
+
+        public GameObject ActiveBall => activeBall;
+        public bool PlayerInputEnabled { get; set; } = true;
+
         public void Initialize(WindField field, Transform reticle)
         {
             windField = field;
@@ -28,13 +33,16 @@ namespace BackyardWiffle.PitchLab
 
         private void Update()
         {
-            HandlePitchSelection();
-            HandleAimAndPowerInput();
-            HandleWindInput();
-
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (PlayerInputEnabled)
             {
-                ThrowPitch();
+                HandlePitchSelection();
+                HandleAimAndPowerInput();
+                HandleWindInput();
+
+                if (Input.GetKeyDown(KeyCode.Space))
+                {
+                    ThrowPitch();
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.C))
@@ -102,7 +110,7 @@ namespace BackyardWiffle.PitchLab
             windField.SteadyWind = wind;
         }
 
-        private void ThrowPitch()
+        public void ThrowPitch()
         {
             if (activeBall != null)
             {
@@ -123,6 +131,7 @@ namespace BackyardWiffle.PitchLab
 
             Renderer renderer = activeBall.GetComponent<Renderer>();
             renderer.sharedMaterial = PrototypeMaterial.Create(new Color(0.96f, 0.95f, 0.86f));
+            PrototypeBallVisual.AddDetails(activeBall.transform);
 
             Rigidbody body = activeBall.AddComponent<Rigidbody>();
             body.mass = 0.02f;
@@ -165,6 +174,28 @@ namespace BackyardWiffle.PitchLab
             {
                 Destroy(pitchHistory.Dequeue());
             }
+
+            PitchThrown?.Invoke(activeBall);
+        }
+
+        public void ThrowComputerPitch(PitchKind kind, Vector2 computerAim, float computerPower)
+        {
+            SelectPitch(kind);
+            currentDefinition = PitchDefinition.For(kind);
+            aimOffset = new Vector2(
+                Mathf.Clamp(computerAim.x, -1.25f, 1.25f),
+                Mathf.Clamp(computerAim.y, -0.65f, 1.1f));
+            power = Mathf.Clamp(computerPower, 0.65f, 1.15f);
+            UpdateAimReticle();
+            ThrowPitch();
+        }
+
+        public void ResetActivePitch()
+        {
+            if (activeBall == null) return;
+
+            Destroy(activeBall);
+            activeBall = null;
         }
 
         private void ClearPitchHistory()
@@ -179,7 +210,7 @@ namespace BackyardWiffle.PitchLab
 
         private void OnGUI()
         {
-            GUI.Box(new Rect(20f, 20f, 450f, 278f), "PITCH LAB");
+            GUI.Box(new Rect(20f, 20f, 450f, 278f), PlayerInputEnabled ? "PITCH LAB — PLAYER" : "PITCH LAB — COMPUTER");
             GUI.Label(new Rect(40f, 50f, 390f, 22f),
                 $"{currentDefinition.CategoryLabel}  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
             GUI.Label(new Rect(40f, 72f, 390f, 22f),

@@ -10,6 +10,7 @@ namespace BackyardWiffle.PitchLab
         private const int MaximumSimulationSteps = 1200;
         private const int SolverIterations = 8;
         private const float DerivativeSampleDistance = 0.1f;
+        private const float SpinDecayPerSecond = 0.08f;
         private static readonly Vector3 Gravity = new Vector3(0f, -9.81f, 0f);
 
         public static Vector3 SolveInitialVelocity(
@@ -113,6 +114,7 @@ namespace BackyardWiffle.PitchLab
                         spinRadians * Mathf.Rad2Deg,
                         angularVelocity.normalized) * perforationAxis;
                 }
+                angularVelocity *= Mathf.Exp(-SpinDecayPerSecond * SimulationStep);
 
                 if (position.z >= plateZ)
                 {

@@ -1,5 +1,6 @@
 using BackyardWiffle.Physics;
 using BackyardWiffle.Presentation;
+using BackyardWiffle.BattingLab;
 using UnityEngine;
 
 namespace BackyardWiffle.PitchLab
@@ -11,7 +12,7 @@ namespace BackyardWiffle.PitchLab
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureBootstrapExists()
         {
-            if (FindFirstObjectByType<PitchLabBootstrap>() == null)
+            if (FindAnyObjectByType<PitchLabBootstrap>() == null)
             {
                 new GameObject("Pitch Lab Bootstrap").AddComponent<PitchLabBootstrap>();
             }
@@ -26,6 +27,12 @@ namespace BackyardWiffle.PitchLab
             WindField wind = new GameObject("Wind Field").AddComponent<WindField>();
             PitchLabController controller = gameObject.AddComponent<PitchLabController>();
             controller.Initialize(wind, aimReticle);
+            BattingLabController batting = gameObject.AddComponent<BattingLabController>();
+            batting.Initialize(controller);
+            BattingLabCameraController cameras = gameObject.AddComponent<BattingLabCameraController>();
+            cameras.Initialize(FindAnyObjectByType<Camera>());
+            BattingLabMatchupController matchup = gameObject.AddComponent<BattingLabMatchupController>();
+            matchup.Initialize(controller, batting, cameras);
         }
 
         private static Transform CreateEnvironment()
@@ -41,8 +48,10 @@ namespace BackyardWiffle.PitchLab
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Backyard Grass";
-            ground.transform.localScale = new Vector3(3.5f, 1f, 4f);
+            ground.transform.localScale = new Vector3(6f, 1f, 9f);
             ground.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.18f, 0.42f, 0.17f));
+
+            PrototypePlayerVisual.CreatePitcher();
 
             CreateStrikeZone();
             CreateCamera();
@@ -79,7 +88,7 @@ namespace BackyardWiffle.PitchLab
 
             GameObject backstop = GameObject.CreatePrimitive(PrimitiveType.Cube);
             backstop.name = "Backstop";
-            backstop.transform.position = new Vector3(0f, 1.3f, 0.45f);
+            backstop.transform.position = new Vector3(0f, 1.3f, 4.2f);
             backstop.transform.localScale = new Vector3(2.4f, 2.6f, 0.08f);
             backstop.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.25f, 0.23f, 0.2f));
         }
@@ -97,11 +106,11 @@ namespace BackyardWiffle.PitchLab
         {
             GameObject cameraObject = new GameObject("Pitch Lab Camera");
             Camera camera = cameraObject.AddComponent<Camera>();
-            camera.fieldOfView = 48f;
+            camera.fieldOfView = 52f;
             camera.allowHDR = false;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.32f, 0.65f, 0.86f);
-            cameraObject.transform.position = new Vector3(2.4f, 2.6f, -15.8f);
+            cameraObject.transform.position = new Vector3(0f, 1.72f, -13.55f);
             cameraObject.transform.LookAt(new Vector3(0f, 1.05f, 0f));
             cameraObject.AddComponent<AudioListener>();
         }
