@@ -27,10 +27,10 @@ namespace PlasticBallLab.PitchLab
             WindField wind = new GameObject("Wind Field").AddComponent<WindField>();
             PitchLabController controller = gameObject.AddComponent<PitchLabController>();
             controller.Initialize(wind, aimReticle);
-            BattingLabController batting = gameObject.AddComponent<BattingLabController>();
-            batting.Initialize(controller);
             BattingLabCameraController cameras = gameObject.AddComponent<BattingLabCameraController>();
             cameras.Initialize(FindAnyObjectByType<Camera>());
+            BattingLabController batting = gameObject.AddComponent<BattingLabController>();
+            batting.Initialize(controller);
             BattingLabMatchupController matchup = gameObject.AddComponent<BattingLabMatchupController>();
             matchup.Initialize(controller, batting, cameras);
         }

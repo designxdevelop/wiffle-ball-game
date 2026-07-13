@@ -1,4 +1,3 @@
-using System.Collections;
 using PlasticBallLab.Physics;
 using PlasticBallLab.PitchLab;
 using PlasticBallLab.Presentation;
@@ -18,6 +17,9 @@ namespace PlasticBallLab.BattingLab
         private const float BatLength = 0.94f;
         private const float BatRadius = 0.055f;
         private const float BallRadius = 0.0365f;
+        private const float ContactSwingDuration = 0.29f;
+        private const float PowerSwingDuration = 0.33f;
+        private const float BuntDuration = 0.42f;
         private static readonly Vector3 LoadedBatPivot = new Vector3(1.16f, 1.39f, 0.5f);
         private static readonly Vector3 ContactBatPivot = new Vector3(0.58f, 0.91f, 0.12f);
 
@@ -40,7 +42,6 @@ namespace PlasticBallLab.BattingLab
         private string contactFeedback = "TIME THE PITCH";
         private BattingContactResult lastResult;
         private bool hasResult;
-        private Coroutine excellentContactRoutine;
         private Vector2 batAimOffset;
         private Vector2 committedAimOffset;
         private bool leftHanded;
@@ -51,6 +52,8 @@ namespace PlasticBallLab.BattingLab
         private float contactFlashAlpha;
         private bool missResolved;
         private float missFinishHold;
+        private bool recoveringSwing;
+        private float swingRecoveryProgress;
 
         public event System.Action<SwingType> SwingStarted;
         public event System.Action<BattingContactResult> ContactResolved;
@@ -63,6 +66,7 @@ namespace PlasticBallLab.BattingLab
             pitchLab = controller;
             labCamera = FindAnyObjectByType<Camera>();
             cameraController = FindAnyObjectByType<BattingLabCameraController>();
+            if (cameraController != null) cameraController.HitFollowCompleted += OnHitFollowCompleted;
             previousMousePosition = Input.mousePosition;
             pitchLab.PitchThrown += TrackPitch;
             CreateBat();
@@ -72,13 +76,17 @@ namespace PlasticBallLab.BattingLab
         private void OnDestroy()
         {
             if (pitchLab != null) pitchLab.PitchThrown -= TrackPitch;
-            Time.timeScale = 1f;
+            if (cameraController != null) cameraController.HitFollowCompleted -= OnHitFollowCompleted;
         }
 
         private void Update()
         {
             contactFlashAlpha = Mathf.MoveTowards(contactFlashAlpha, 0f, Time.unscaledDeltaTime * 0.85f);
-            if (swinging && !contacted && !missResolved)
+            if (swinging && recoveringSwing)
+            {
+                AdvanceSwingRecovery();
+            }
+            else if (swinging && !contacted && !missResolved)
             {
                 AdvanceActiveSwing();
             }
@@ -110,9 +118,13 @@ namespace PlasticBallLab.BattingLab
 
             if (PlayerInputEnabled)
             {
-                HandleBatAimInput();
-                HandleMouseAimInput();
-                if (Input.GetKeyDown(KeyCode.H)) leftHanded = !leftHanded;
+                if (!swinging)
+                {
+                    HandleBatAimInput();
+                    HandleMouseAimInput();
+                    if (Input.GetKeyDown(KeyCode.H)) leftHanded = !leftHanded;
+                    UpdateBatPose();
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.Return))
@@ -127,7 +139,7 @@ namespace PlasticBallLab.BattingLab
             {
                 Rigidbody body = trackedBall.GetComponent<Rigidbody>();
                 Vector3 currentBallPosition = body.position;
-                if (swinging && BattingContactSolver.TryFindSweptContact(
+                if (swinging && !recoveringSwing && BattingContactSolver.TryFindSweptContact(
                         previousBallPosition,
                         currentBallPosition,
                         previousBatBase,
@@ -150,7 +162,7 @@ namespace PlasticBallLab.BattingLab
             previousBatBase = currentBatBase;
             previousBatTip = currentBatTip;
 
-            if (swinging && !contacted && swingProgress >= 1f)
+            if (swinging && !recoveringSwing && !contacted && swingProgress >= 1f)
             {
                 if (!missResolved)
                 {
@@ -160,7 +172,8 @@ namespace PlasticBallLab.BattingLab
 
                 if (currentSwingType == SwingType.Bunt)
                 {
-                    swinging = false;
+                    recoveringSwing = true;
+                    swingRecoveryProgress = 0f;
                 }
             }
         }
@@ -177,7 +190,22 @@ namespace PlasticBallLab.BattingLab
             UpdateBatPose();
             if (missFinishHold <= 0f)
             {
+                recoveringSwing = true;
+                swingRecoveryProgress = 0f;
+            }
+        }
+
+        private void AdvanceSwingRecovery()
+        {
+            swingRecoveryProgress = Mathf.Min(1f, swingRecoveryProgress + Time.unscaledDeltaTime / 0.34f);
+            swingProgress = 1f - Mathf.SmoothStep(0f, 1f, swingRecoveryProgress);
+            UpdateBatPose();
+            if (swingRecoveryProgress >= 1f)
+            {
+                recoveringSwing = false;
                 swinging = false;
+                swingProgress = 0f;
+                UpdateBatPose();
             }
         }
 
@@ -249,6 +277,8 @@ namespace PlasticBallLab.BattingLab
             swingProgress = 0f;
             missResolved = false;
             missFinishHold = 0.24f;
+            recoveringSwing = false;
+            swingRecoveryProgress = 0f;
             hasResult = false;
             timingFeedback = $"{FormatSwingType(swingType)} SWING";
             contactFeedback = "...";
@@ -392,7 +422,7 @@ namespace PlasticBallLab.BattingLab
                 contact.BatSegmentTime,
                 swingProgress,
                 CurrentExitSpeedMultiplier(),
-                currentSwingType == SwingType.Bunt ? -10f : currentSwingType == SwingType.Power ? 5f : 0f);
+                currentSwingType == SwingType.Bunt ? -10f : currentSwingType == SwingType.Power ? 2.5f : 0f);
             hasResult = true;
             timingFeedback = FormatTiming(lastResult.Timing);
             contactFeedback = FormatQuality(lastResult.Quality);
@@ -402,17 +432,6 @@ namespace PlasticBallLab.BattingLab
             body.angularVelocity = Vector3.Cross(Vector3.up, lastResult.ExitVelocity.normalized) * 75f;
             AerodynamicBall aerodynamicBall = body.GetComponent<AerodynamicBall>();
             if (aerodynamicBall != null) aerodynamicBall.ConfigureForBattedBall();
-
-            if (lastResult.Excellent)
-            {
-                if (excellentContactRoutine != null) StopCoroutine(excellentContactRoutine);
-                excellentContactRoutine = StartCoroutine(ExcellentContactBeat());
-            }
-            else
-            {
-                if (excellentContactRoutine != null) StopCoroutine(excellentContactRoutine);
-                excellentContactRoutine = StartCoroutine(StandardContactBeat());
-            }
 
             TrailRenderer trail = body.GetComponent<TrailRenderer>();
             if (trail != null)
@@ -428,7 +447,7 @@ namespace PlasticBallLab.BattingLab
 
             contactFlashAlpha = lastResult.Excellent ? 0.18f : 0.1f;
             if (cameraController == null) cameraController = FindAnyObjectByType<BattingLabCameraController>();
-            cameraController?.PlayContactImpact(lastResult.Excellent);
+            cameraController?.PlayContactImpact(trackedBall.transform, lastResult.Excellent);
             ContactResolved?.Invoke(lastResult);
         }
 
@@ -462,27 +481,8 @@ namespace PlasticBallLab.BattingLab
             }
         }
 
-        private IEnumerator ExcellentContactBeat()
-        {
-            Time.timeScale = 0.12f;
-            yield return new WaitForSecondsRealtime(0.045f);
-            Time.timeScale = 0.5f;
-            yield return new WaitForSecondsRealtime(0.18f);
-            Time.timeScale = 1f;
-            excellentContactRoutine = null;
-        }
-
-        private IEnumerator StandardContactBeat()
-        {
-            Time.timeScale = 0.3f;
-            yield return new WaitForSecondsRealtime(0.035f);
-            Time.timeScale = 1f;
-            excellentContactRoutine = null;
-        }
-
         private void TrackPitch(GameObject ball)
         {
-            CancelExcellentContactBeat();
             trackedBall = ball;
             previousBallPosition = ball.transform.position;
             ResetSwing();
@@ -491,21 +491,17 @@ namespace PlasticBallLab.BattingLab
 
         public void ResetAtBat()
         {
-            CancelExcellentContactBeat();
+            if (cameraController == null) cameraController = FindAnyObjectByType<BattingLabCameraController>();
+            cameraController?.CancelHitFollow(true);
             pitchLab.ResetActivePitch();
             trackedBall = null;
             ResetSwing();
             AtBatReset?.Invoke();
         }
 
-        private void CancelExcellentContactBeat()
+        private void OnHitFollowCompleted()
         {
-            if (excellentContactRoutine != null)
-            {
-                StopCoroutine(excellentContactRoutine);
-                excellentContactRoutine = null;
-            }
-            Time.timeScale = 1f;
+            if (contacted) ResetAtBat();
         }
 
         private void ResetSwing()
@@ -516,6 +512,8 @@ namespace PlasticBallLab.BattingLab
             swingProgress = 0f;
             missResolved = false;
             missFinishHold = 0f;
+            recoveringSwing = false;
+            swingRecoveryProgress = 0f;
             hasResult = false;
             timingFeedback = "READY";
             contactFeedback = "THROW A PITCH";
@@ -589,9 +587,13 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.4f;
-                case SwingType.Bunt: return 0.42f;
-                default: return 0.29f;
+                // Power still has a readable load, but its impact arrives only
+                // slightly after contact. The old 0.40 second cycle delayed the
+                // nominal contact point by roughly 60 ms, which made the input
+                // feel disconnected from the same pitch cadence.
+                case SwingType.Power: return PowerSwingDuration;
+                case SwingType.Bunt: return BuntDuration;
+                default: return ContactSwingDuration;
             }
         }
 
@@ -599,7 +601,7 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.08f;
+                case SwingType.Power: return 0.11f;
                 case SwingType.Bunt: return 0.065f;
                 default: return 0.048f;
             }
@@ -609,7 +611,7 @@ namespace PlasticBallLab.BattingLab
         {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 1.34f;
+                case SwingType.Power: return 1.52f;
                 case SwingType.Bunt: return 0.42f;
                 default: return 0.88f;
             }

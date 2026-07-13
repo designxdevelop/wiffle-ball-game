@@ -17,14 +17,18 @@ The combined Pitch and Batting Lab currently provides:
 - A warm backyard field combining procedural turf/dirt shading with original Blender-authored fence, mature trees, shrubs, shed, neighboring homes, porch, picnic table, flowers, and yard equipment
 - Compact role-specific HUD panels with persistent pitch/bat targets and a live flight readout
 - A straight-on batter's-eye camera plus an offset pitcher camera
+- A trajectory-follow camera for meaningful balls in play, with a smooth return to the role view
 - Swept bat contact that catches fast pitches between physics frames
 - Early, perfect, and late timing plus five contact-quality outcomes
 - Exit velocity, launch angle, restrained contact flash/camera impulse, sound-ready events, and contact slow motion
 - Rapid at-bat reset for pitch-after-pitch testing
+- A low-profile collidable mound, complete batter boxes/foul lines, and a full left/center/right backyard wall
+- A right-field pool beyond the home-run wall that batted balls can land in
 - High-contrast spinning seams and perforations for batter-side depth judgment
 - Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
 - Original Blender-generated, skinned stylized pitcher and batter models with bone-driven ready stances, handed grip, swing, windup, lead-leg stride, release, and follow-through
 - Left- and right-handed batting and pitching; pitcher handedness mirrors release slots and horizontal pitch movement while preserving vertical break
+- Power swings use a readable load with near-contact timing cadence, a slightly wider collision assist, and legitimate wall-clearing exit speed; contact and power swings recover smoothly after misses without pausing global time
 - Pitch physics release synchronized to the visual delivery release point
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline

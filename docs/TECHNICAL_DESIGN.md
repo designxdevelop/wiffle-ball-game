@@ -77,13 +77,18 @@ The current Batting Lab implements this as a swept ball-versus-bat-segment query
 ## Presentation architecture
 
 - The playable turf, dirt, plate, mound, chalk, backstop, strike zone, and targets are original procedural geometry created at runtime. World-space procedural shaders provide restrained mowing, soil, fog, and sky variation without third-party textures.
+- A shared box collider under the layered turf/dirt presentation prevents balls from settling below the rendered field. The low-profile mound has its own static mesh collider, and left/center/right walls use continuous boundary colliders.
 - The reusable backyard scenery kit is generated headlessly from `tools/blender/generate_backyard_scenery.py`; its editable source is retained in `art/blender/backyard_scenery.blend` and Unity assigns the runtime URP materials after FBX import.
 - Player meshes are generated headlessly in Blender from `tools/blender/generate_backyard_players.py`; the editable source is retained in `art/blender/backyard_players.blend` and the exported FBX resources are imported by Unity.
 - Pitcher and batter geometry use a skinned armature. Unity drives named bones for handed grip, swing pose, windup, drive leg, stride leg, release, and follow-through. Contact and power swings complete their follow-through on contact or a miss; bunts retain a compact stop.
 - Batter handedness mirrors the stance, grip, aim, and swing. Pitcher handedness mirrors the throwing arm, delivery pose, release point, perforation/wake axes, and axial spin vector so horizontal break reverses while vertical break is preserved.
 - Pitch creation is delayed until the visual delivery reaches release, keeping CPU reads and the physical trajectory synchronized with the animation.
 - Role cameras remain presentation-only. The batter view is centered on the pitcher–plate axis; the pitcher view uses an offset over-shoulder composition.
-- Contact presentation exposes swing/contact events as sound-ready hooks and adds a restrained flash, camera impulse, trail change, and short time-scale beat.
+- On meaningful contact, the camera eases behind and above the batted trajectory, looks slightly ahead of the ball, and returns smoothly to the active role view. Weak contact and bunts retain the stable role camera.
+- Completing the hit-follow return emits an at-bat completion event. Batting resets automatically and, when the player is batting, the matchup controller schedules the next CPU pitch.
+- Contact presentation exposes swing/contact events as sound-ready hooks and adds a restrained flash, camera impulse, and trail change. It does not modify global time scale, so input and physics remain responsive.
+- Human swing resolution is deterministic: power success is not gated by RNG. Power uses a slightly later load than contact, a larger swept-contact assist radius, and a higher exit-speed/launch profile; tuning keeps its nominal impact cadence close enough to contact that the input remains learnable.
+- Realtime directional shadows are disabled during this procedural prototype. Moving cascades visibly crawled during ball tracking; stable ambient/directional lighting is the intentional placeholder until an authored baked-lighting pass.
 
 ## Data boundaries
 

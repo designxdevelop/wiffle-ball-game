@@ -107,13 +107,34 @@ namespace PlasticBallLab.Tests.EditMode
             BattingContactResult contactSwing = BattingContactSolver.CalculateHit(
                 incoming, bat, ball, contact, 0.72f, 0.56f, 0.88f, 0f);
             BattingContactResult powerSwing = BattingContactSolver.CalculateHit(
-                incoming, bat, ball, contact, 0.72f, 0.56f, 1.48f, 5f);
+                incoming, bat, ball, contact, 0.72f, 0.56f, 1.52f, 2.5f);
             BattingContactResult bunt = BattingContactSolver.CalculateHit(
                 incoming, bat, ball, contact, 0.72f, 0.56f, 0.42f, -10f);
 
             Assert.That(powerSwing.ExitVelocityMph, Is.GreaterThan(contactSwing.ExitVelocityMph));
             Assert.That(powerSwing.LaunchAngle, Is.GreaterThan(contactSwing.LaunchAngle));
             Assert.That(bunt.ExitVelocityMph, Is.LessThan(contactSwing.ExitVelocityMph));
+        }
+
+        [Test]
+        public void Hit_WellSquaredPowerSwingCanClearBackyardWall()
+        {
+            BattingContactResult powerSwing = BattingContactSolver.CalculateHit(
+                Vector3.forward * 24f,
+                Vector3.left * 14f,
+                new Vector3(0f, 1.04f, 0f),
+                new Vector3(0f, 1f, 0f),
+                0.72f,
+                0.56f,
+                1.52f,
+                2.5f);
+
+            float vacuumRange = powerSwing.ExitVelocity.sqrMagnitude
+                * Mathf.Sin(2f * powerSwing.LaunchAngle * Mathf.Deg2Rad)
+                / Mathf.Abs(UnityEngine.Physics.gravity.y);
+            Assert.That(powerSwing.Quality, Is.EqualTo(ContactQuality.DeepFly));
+            Assert.That(powerSwing.ExitVelocityMph, Is.GreaterThan(65f));
+            Assert.That(vacuumRange, Is.GreaterThan(50f));
         }
     }
 }

@@ -67,8 +67,8 @@ Shader "PlasticBallLab/BackyardSurface"
                 float2 scaled = input.worldPosition.xz * max(_VariationScale, 0.05);
                 float noise = 0.5 + 0.25 * sin(scaled.x * 2.1 + scaled.y * 0.7) + 0.25 * sin(scaled.y * 2.7 - scaled.x * 0.45);
                 float broadNoise = 0.5 + 0.5 * sin(input.worldPosition.x * 0.17 + input.worldPosition.z * 0.11);
-                float mowing = 0.5 + 0.5 * sin(input.worldPosition.x * 1.08 + sin(input.worldPosition.z * 0.06));
-                float grassBlend = saturate(0.35 + mowing * 0.18 + noise * 0.12 + broadNoise * 0.08);
+                float mowing = 0.5 + 0.5 * sin(input.worldPosition.x * 0.72);
+                float grassBlend = saturate(0.43 + mowing * 0.055 + noise * 0.07 + broadNoise * 0.035);
                 float dirtBlend = saturate(0.32 + noise * 0.2 + broadNoise * 0.12);
                 float blend = lerp(grassBlend, dirtBlend, saturate(_Pattern));
                 half3 albedo = lerp(_BaseColor.rgb, _AccentColor.rgb, blend);

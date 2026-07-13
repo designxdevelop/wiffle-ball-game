@@ -72,8 +72,8 @@ namespace PlasticBallLab.Editor
             pipeline.useSRPBatcher = true;
             pipeline.msaaSampleCount = 4;
             pipeline.renderScale = 1f;
-            pipeline.shadowDistance = 90f;
-            pipeline.shadowCascadeCount = 4;
+            pipeline.shadowDistance = 55f;
+            pipeline.shadowCascadeCount = 2;
 
             UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererPath);
             if (renderer == null || renderer.postProcessData == null)

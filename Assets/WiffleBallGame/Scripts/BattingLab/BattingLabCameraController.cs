@@ -13,11 +13,13 @@ namespace PlasticBallLab.BattingLab
 
         private static readonly Vector3 PitcherPosition = new Vector3(3.35f, 2.06f, -17.75f);
         private static readonly Vector3 PitcherLookAt = new Vector3(0f, 1.02f, -0.4f);
-        private static readonly Vector3 BatterPosition = new Vector3(0f, 1.72f, 3.85f);
-        private static readonly Vector3 BatterLookAt = new Vector3(0f, 1.18f, -8.8f);
+        private static readonly Vector3 BatterPosition = new Vector3(0f, 1.66f, 4.65f);
+        private static readonly Vector3 BatterLookAt = new Vector3(0f, 1.13f, -9.6f);
 
         private Camera labCamera;
         private Renderer[] pitcherRenderers;
+        private Renderer[] strikeZoneRenderers;
+        private Renderer[] pitchTargetRenderers;
         private LabView currentView;
         private Vector3 basePosition;
         private Quaternion baseRotation;
@@ -25,6 +27,14 @@ namespace PlasticBallLab.BattingLab
         private float impactTimer;
         private float impactStrength;
         private Transform pitchTarget;
+        private Transform followedBall;
+        private Rigidbody followedBody;
+        private float hitFollowAge;
+        private float hitFollowRemaining;
+        private bool returningFromHit;
+        private float contactCompleteCountdown;
+
+        public event System.Action HitFollowCompleted;
 
         public void Initialize(Camera camera)
         {
@@ -33,6 +43,9 @@ namespace PlasticBallLab.BattingLab
             pitcherRenderers = pitcher != null ? pitcher.GetComponentsInChildren<Renderer>() : new Renderer[0];
             GameObject target = GameObject.Find("Aim Reticle");
             pitchTarget = target != null ? target.transform : null;
+            pitchTargetRenderers = target != null ? target.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            GameObject strikeZone = GameObject.Find("Strike Zone");
+            strikeZoneRenderers = strikeZone != null ? strikeZone.GetComponentsInChildren<Renderer>() : new Renderer[0];
             SetView(LabView.Pitcher);
         }
 
@@ -48,6 +61,7 @@ namespace PlasticBallLab.BattingLab
 
         private void SetView(LabView view)
         {
+            CancelHitFollow(true);
             currentView = view;
             Vector3 position = view == LabView.Pitcher ? PitcherPosition : BatterPosition;
             Vector3 target = view == LabView.Pitcher ? PitcherLookAt : BatterLookAt;
@@ -55,24 +69,132 @@ namespace PlasticBallLab.BattingLab
             labCamera.transform.position = basePosition;
             labCamera.transform.LookAt(target);
             baseRotation = labCamera.transform.rotation;
-            baseFieldOfView = view == LabView.Pitcher ? 41f : 49f;
+            baseFieldOfView = view == LabView.Pitcher ? 41f : 52f;
             labCamera.fieldOfView = baseFieldOfView;
             foreach (Renderer pitcherRenderer in pitcherRenderers)
             {
                 pitcherRenderer.enabled = true;
             }
+            bool showWorldPitchGuides = view == LabView.Pitcher;
+            foreach (Renderer zoneRenderer in strikeZoneRenderers)
+            {
+                zoneRenderer.enabled = showWorldPitchGuides;
+            }
+            foreach (Renderer targetRenderer in pitchTargetRenderers)
+            {
+                targetRenderer.enabled = showWorldPitchGuides;
+            }
 
         }
 
-        public void PlayContactImpact(bool excellent)
+        public void PlayContactImpact(Transform ball, bool excellent)
         {
             impactTimer = excellent ? 0.36f : 0.2f;
             impactStrength = excellent ? 1f : 0.48f;
+            Rigidbody body = ball != null ? ball.GetComponent<Rigidbody>() : null;
+            if (body == null || body.linearVelocity.z > -2f || body.linearVelocity.magnitude < 8f)
+            {
+                contactCompleteCountdown = 1.6f;
+                return;
+            }
+
+            followedBall = ball;
+            followedBody = body;
+            hitFollowAge = 0f;
+            hitFollowRemaining = excellent ? 5.2f : 4.5f;
+            returningFromHit = false;
+            contactCompleteCountdown = 0f;
+        }
+
+        public void CancelHitFollow(bool immediate = false)
+        {
+            followedBall = null;
+            followedBody = null;
+            hitFollowAge = 0f;
+            hitFollowRemaining = 0f;
+            impactTimer = 0f;
+            contactCompleteCountdown = 0f;
+            returningFromHit = !immediate;
+            if (immediate && labCamera != null)
+            {
+                labCamera.transform.position = basePosition;
+                labCamera.transform.rotation = baseRotation;
+                labCamera.fieldOfView = baseFieldOfView;
+            }
         }
 
         private void LateUpdate()
         {
             if (labCamera == null) return;
+            if (followedBall != null && followedBody != null)
+            {
+                hitFollowAge += Time.unscaledDeltaTime;
+                hitFollowRemaining -= Time.unscaledDeltaTime;
+                if (hitFollowAge < 0.14f)
+                {
+                    ApplyImpactBeat();
+                    return;
+                }
+
+                Vector3 ballPosition = followedBall.position;
+                float fieldProgress = Mathf.Clamp01(-ballPosition.z / 37f);
+                float trailDistance = Mathf.Lerp(7.2f, 10.5f, fieldProgress);
+                Vector3 desiredPosition = new Vector3(
+                    Mathf.Clamp(ballPosition.x * 0.58f, -24f, 24f),
+                    Mathf.Max(3.15f, ballPosition.y + 2.7f),
+                    ballPosition.z + trailDistance);
+                Vector3 lookPoint = ballPosition
+                    + Vector3.ClampMagnitude(followedBody.linearVelocity * 0.11f, 3.2f)
+                    + Vector3.up * 0.24f;
+                Quaternion desiredRotation = Quaternion.LookRotation(
+                    (lookPoint - desiredPosition).normalized,
+                    Vector3.up);
+
+                float positionBlend = 1f - Mathf.Exp(-3.6f * Time.unscaledDeltaTime);
+                float rotationBlend = 1f - Mathf.Exp(-5.4f * Time.unscaledDeltaTime);
+                labCamera.transform.position = Vector3.Lerp(labCamera.transform.position, desiredPosition, positionBlend);
+                labCamera.transform.rotation = Quaternion.Slerp(labCamera.transform.rotation, desiredRotation, rotationBlend);
+                labCamera.fieldOfView = Mathf.Lerp(labCamera.fieldOfView, 48f, positionBlend);
+
+                bool settled = hitFollowAge > 1.2f
+                    && ballPosition.y < 0.18f
+                    && followedBody.linearVelocity.magnitude < 1.6f;
+                if (hitFollowRemaining <= 0f || settled)
+                {
+                    followedBall = null;
+                    followedBody = null;
+                    returningFromHit = true;
+                }
+                return;
+            }
+
+            if (returningFromHit)
+            {
+                float returnBlend = 1f - Mathf.Exp(-4.2f * Time.unscaledDeltaTime);
+                labCamera.transform.position = Vector3.Lerp(labCamera.transform.position, basePosition, returnBlend);
+                labCamera.transform.rotation = Quaternion.Slerp(labCamera.transform.rotation, baseRotation, returnBlend);
+                labCamera.fieldOfView = Mathf.Lerp(labCamera.fieldOfView, baseFieldOfView, returnBlend);
+                if ((labCamera.transform.position - basePosition).sqrMagnitude < 0.0025f)
+                {
+                    labCamera.transform.position = basePosition;
+                    labCamera.transform.rotation = baseRotation;
+                    labCamera.fieldOfView = baseFieldOfView;
+                    returningFromHit = false;
+                    HitFollowCompleted?.Invoke();
+                }
+                return;
+            }
+
+            if (contactCompleteCountdown > 0f)
+            {
+                contactCompleteCountdown -= Time.unscaledDeltaTime;
+                if (contactCompleteCountdown <= 0f)
+                {
+                    HitFollowCompleted?.Invoke();
+                    return;
+                }
+            }
+
             if (impactTimer <= 0f)
             {
                 labCamera.transform.position = basePosition;
@@ -81,6 +203,11 @@ namespace PlasticBallLab.BattingLab
                 return;
             }
 
+            ApplyImpactBeat();
+        }
+
+        private void ApplyImpactBeat()
+        {
             impactTimer -= Time.unscaledDeltaTime;
             float fade = Mathf.Clamp01(impactTimer / 0.36f) * impactStrength;
             float jitterX = (Mathf.PerlinNoise(Time.unscaledTime * 34f, 0.17f) - 0.5f) * 0.055f * fade;
@@ -92,7 +219,7 @@ namespace PlasticBallLab.BattingLab
 
         private void OnGUI()
         {
-            if (currentView != LabView.Batter || labCamera == null) return;
+            if (currentView != LabView.Batter || labCamera == null || followedBall != null || returningFromHit) return;
 
             Vector3 lowerLeft = labCamera.WorldToScreenPoint(new Vector3(-0.43f, 0.6f, 0.15f));
             Vector3 upperRight = labCamera.WorldToScreenPoint(new Vector3(0.43f, 1.5f, 0.15f));

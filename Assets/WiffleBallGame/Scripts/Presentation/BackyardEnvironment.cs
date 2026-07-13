@@ -32,6 +32,8 @@ namespace PlasticBallLab.Presentation
             CreateMound();
             CreateBackstop();
             CreateFenceAndDepth();
+            CreateContinuousFieldBoundary();
+            CreateRightFieldPool();
             CreateStrikeZone();
             return CreateAimReticle();
         }
@@ -43,48 +45,71 @@ namespace PlasticBallLab.Presentation
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.83f, 0.63f);
             light.intensity = 1.35f;
-            light.shadows = LightShadows.Soft;
-            light.shadowStrength = 0.58f;
-            light.shadowBias = 0.04f;
-            light.shadowNormalBias = 0.35f;
-            sun.transform.rotation = Quaternion.Euler(47f, -34f, 0f);
+            // Camera-follow reprojection made realtime cascaded shadows crawl
+            // across the field. The prototype reads more cleanly with stable
+            // ambient/directional lighting until authored baked lighting exists.
+            light.shadows = LightShadows.None;
+            light.shadowStrength = 0f;
+            light.shadowBias = 0.08f;
+            light.shadowNormalBias = 0.62f;
+            sun.transform.rotation = Quaternion.Euler(58f, -34f, 0f);
         }
 
         private static void CreateGround()
         {
             GameObject lawn = Primitive("Backyard Lawn", PrimitiveType.Plane, new Vector3(0f, -0.035f, 8f), new Vector3(9f, 1f, 12f), Grass);
             lawn.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
-                new Color(0.105f, 0.285f, 0.085f),
-                new Color(0.19f, 0.39f, 0.12f),
+                new Color(0.145f, 0.315f, 0.1f),
+                new Color(0.19f, 0.375f, 0.135f),
                 0.42f,
                 0f);
             lawn.GetComponent<Renderer>().receiveShadows = true;
 
-            GameObject infield = Primitive("Worn Infield", PrimitiveType.Cylinder, new Vector3(0f, -0.005f, -4.8f), new Vector3(7.2f, 0.018f, 12f), Dirt);
-            infield.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
-                new Color(0.34f, 0.16f, 0.075f),
-                new Color(0.52f, 0.27f, 0.11f),
-                0.8f,
+            GameObject warningTrack = Primitive("Worn Fence Edge", PrimitiveType.Cube, new Vector3(0f, 0.012f, -35.55f), new Vector3(58f, 0.018f, 2.35f), Dirt);
+            warningTrack.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                new Color(0.31f, 0.15f, 0.07f),
+                new Color(0.46f, 0.25f, 0.11f),
+                0.72f,
                 1f);
-            DisableCollider(infield);
 
-            // A green lane keeps the field reading as a backyard rather than a formal diamond.
-            GameObject lane = Primitive("Grass Lane", PrimitiveType.Cube, new Vector3(0f, 0.012f, -6.1f), new Vector3(3.35f, 0.018f, 12.8f), GrassLight);
-            lane.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
-                new Color(0.15f, 0.34f, 0.1f),
-                new Color(0.22f, 0.42f, 0.14f),
-                0.55f,
-                0f);
+            CreateBase("First Base", new Vector3(3.86f, 0.052f, -8.35f));
+            CreateBase("Third Base", new Vector3(-3.86f, 0.052f, -8.35f));
+            CreateBase("Second Base", new Vector3(0f, 0.052f, -16.55f));
+
+            // All visible ground layers sit within a few centimeters of this
+            // shared collision plane. A broad box prevents batted balls from
+            // tunneling below the lawn or settling underneath the dirt decals.
+            GameObject collisionGround = new GameObject("Backyard Ground Collision");
+            BoxCollider groundCollider = collisionGround.AddComponent<BoxCollider>();
+            groundCollider.center = new Vector3(0f, -0.04f, 8f);
+            groundCollider.size = new Vector3(90f, 0.12f, 120f);
         }
 
         private static void CreateHomePlateArea()
         {
-            Primitive("Plate Dirt", PrimitiveType.Cylinder, new Vector3(0f, 0.015f, 0.35f), new Vector3(2.35f, 0.025f, 2.2f), new Color(0.48f, 0.29f, 0.16f));
+            CreateFlatEllipse(
+                "Plate Dirt Apron",
+                new Vector3(0f, 0.026f, 0.18f),
+                2.42f,
+                2.18f,
+                new Color(0.48f, 0.29f, 0.16f));
             CreatePlate();
             CreateChalkLine("Left Batter Box Front", new Vector3(0.92f, 0.048f, -0.32f), new Vector3(0.035f, 0.018f, 1.85f));
             CreateChalkLine("Left Batter Box Back", new Vector3(1.56f, 0.048f, -0.32f), new Vector3(0.035f, 0.018f, 1.85f));
             CreateChalkLine("Right Batter Box Front", new Vector3(-0.92f, 0.048f, -0.32f), new Vector3(0.035f, 0.018f, 1.85f));
             CreateChalkLine("Right Batter Box Back", new Vector3(-1.56f, 0.048f, -0.32f), new Vector3(0.035f, 0.018f, 1.85f));
+            CreateChalkLine("Left Batter Box Pitcher End", new Vector3(1.24f, 0.049f, -1.23f), new Vector3(0.68f, 0.018f, 0.035f));
+            CreateChalkLine("Left Batter Box Backstop End", new Vector3(1.24f, 0.049f, 0.59f), new Vector3(0.68f, 0.018f, 0.035f));
+            CreateChalkLine("Right Batter Box Pitcher End", new Vector3(-1.24f, 0.049f, -1.23f), new Vector3(0.68f, 0.018f, 0.035f));
+            CreateChalkLine("Right Batter Box Backstop End", new Vector3(-1.24f, 0.049f, 0.59f), new Vector3(0.68f, 0.018f, 0.035f));
+            CreateChalkBetween("Left Foul Chalk", new Vector3(-0.38f, 0.047f, 0.04f), new Vector3(-15.2f, 0.047f, -31f), 0.045f);
+            CreateChalkBetween("Right Foul Chalk", new Vector3(0.38f, 0.047f, 0.04f), new Vector3(15.2f, 0.047f, -31f), 0.045f);
+        }
+
+        private static void CreateBase(string name, Vector3 position)
+        {
+            GameObject bag = Primitive(name, PrimitiveType.Cube, position, new Vector3(0.46f, 0.035f, 0.46f), Chalk);
+            bag.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
         }
 
         private static void CreatePlate()
@@ -105,8 +130,8 @@ namespace PlasticBallLab.Presentation
 
         private static void CreateMound()
         {
-            Primitive("Pitching Mound", PrimitiveType.Cylinder, new Vector3(0f, 0.035f, -12.5f), new Vector3(1.7f, 0.09f, 1.45f), new Color(0.46f, 0.28f, 0.15f));
-            Primitive("Pitching Rubber", PrimitiveType.Cube, new Vector3(0f, 0.14f, -12.55f), new Vector3(0.58f, 0.045f, 0.15f), Chalk);
+            CreateMoundSurface();
+            Primitive("Pitching Rubber", PrimitiveType.Cube, new Vector3(0f, 0.145f, -12.62f), new Vector3(0.58f, 0.028f, 0.15f), Chalk);
         }
 
         private static void CreateBackstop()
@@ -143,8 +168,187 @@ namespace PlasticBallLab.Presentation
             GameObject scenery = Object.Instantiate(prefab);
             scenery.name = "Authored Backyard Scenery";
             scenery.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            scenery.transform.localScale = Vector3.one;
+            // Compress only the yard depth so the home-run wall sits at a
+            // backyard-scale 121 feet instead of a major-league 141 feet.
+            scenery.transform.localScale = new Vector3(1f, 1f, 0.86f);
             ApplySceneryMaterials(scenery.transform);
+        }
+
+        private static void CreateContinuousFieldBoundary()
+        {
+            Transform root = new GameObject("Continuous Backyard Boundary").transform;
+            Material cedar = PrototypeMaterial.Create(new Color(0.36f, 0.19f, 0.075f), 0.08f);
+            Material sunlitCedar = PrototypeMaterial.Create(new Color(0.52f, 0.3f, 0.12f), 0.09f);
+
+            // The authored side fences stop around shallow outfield. These runs
+            // close both corners into the existing center-field fence.
+            for (int sideIndex = 0; sideIndex < 2; sideIndex++)
+            {
+                float side = sideIndex == 0 ? -1f : 1f;
+                for (int index = 0; index <= 20; index++)
+                {
+                    float z = -18.2f - index * 0.96f;
+                    Material material = index % 6 == 0 ? sunlitCedar : cedar;
+                    CreatePart(
+                        $"{(side < 0f ? "Left" : "Right")} Field Fence Slat {index:00}",
+                        PrimitiveType.Cube,
+                        root,
+                        new Vector3(side * 29f, 1.04f, z),
+                        new Vector3(0.14f, 2.08f, 0.87f),
+                        material);
+                }
+                CreatePart(
+                    $"{(side < 0f ? "Left" : "Right")} Field Fence Cap",
+                    PrimitiveType.Cube,
+                    root,
+                    new Vector3(side * 29f, 1.96f, -27.8f),
+                    new Vector3(0.18f, 0.15f, 19.8f),
+                    sunlitCedar);
+            }
+
+            CreateBoundaryCollider("Center Field Wall Collision", new Vector3(0f, 1.05f, -37f), new Vector3(60f, 2.1f, 0.22f));
+            CreateBoundaryCollider("Left Field Wall Collision", new Vector3(-29f, 1.05f, -13.5f), new Vector3(0.22f, 2.1f, 47f));
+            CreateBoundaryCollider("Right Field Wall Collision", new Vector3(29f, 1.05f, -13.5f), new Vector3(0.22f, 2.1f, 47f));
+        }
+
+        private static void CreateBoundaryCollider(string name, Vector3 center, Vector3 size)
+        {
+            GameObject boundary = new GameObject(name);
+            BoxCollider collider = boundary.AddComponent<BoxCollider>();
+            collider.center = center;
+            collider.size = size;
+        }
+
+        private static void CreateRightFieldPool()
+        {
+            Transform pool = new GameObject("Right Field Pool Beyond Fence").transform;
+            Material concrete = PrototypeMaterial.Create(new Color(0.69f, 0.64f, 0.51f), 0.14f);
+            Material water = PrototypeMaterial.Create(new Color(0.035f, 0.4f, 0.62f), 0.52f);
+            Material poolBlue = PrototypeMaterial.Create(new Color(0.06f, 0.24f, 0.36f), 0.34f);
+            Material metal = PrototypeMaterial.Create(new Color(0.55f, 0.62f, 0.62f), 0.62f);
+
+            CreatePart("Pool Patio", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.025f, -48.2f), new Vector3(10.4f, 0.06f, 7.0f), concrete);
+            GameObject waterSurface = CreatePart("Pool Water", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.11f, -48.2f), new Vector3(7.7f, 0.08f, 4.35f), water);
+            Collider waterCollider = waterSurface.GetComponent<Collider>();
+            if (waterCollider != null) waterCollider.enabled = true;
+
+            CreatePart("Pool Left Coping", PrimitiveType.Cube, pool, new Vector3(5.78f, 0.18f, -48.2f), new Vector3(0.34f, 0.22f, 4.9f), concrete);
+            CreatePart("Pool Right Coping", PrimitiveType.Cube, pool, new Vector3(13.82f, 0.18f, -48.2f), new Vector3(0.34f, 0.22f, 4.9f), concrete);
+            CreatePart("Pool Near Coping", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.18f, -45.86f), new Vector3(8.35f, 0.22f, 0.34f), concrete);
+            CreatePart("Pool Far Coping", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.18f, -50.54f), new Vector3(8.35f, 0.22f, 0.34f), concrete);
+            CreatePart("Pool Inner Wall", PrimitiveType.Cube, pool, new Vector3(9.8f, -0.18f, -48.2f), new Vector3(7.8f, 0.5f, 4.45f), poolBlue);
+
+            CreatePart("Pool Ladder Left", PrimitiveType.Cylinder, pool, new Vector3(7.05f, 0.72f, -46.1f), new Vector3(0.045f, 0.62f, 0.045f), metal);
+            CreatePart("Pool Ladder Right", PrimitiveType.Cylinder, pool, new Vector3(7.62f, 0.72f, -46.1f), new Vector3(0.045f, 0.62f, 0.045f), metal);
+            for (int rung = 0; rung < 3; rung++)
+            {
+                GameObject rungPart = CreatePart(
+                    $"Pool Ladder Rung {rung}",
+                    PrimitiveType.Cylinder,
+                    pool,
+                    new Vector3(7.335f, 0.34f + rung * 0.28f, -46.1f),
+                    new Vector3(0.035f, 0.285f, 0.035f),
+                    metal);
+                rungPart.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
+            }
+
+            CreatePart("Striped Pool Float", PrimitiveType.Cube, pool, new Vector3(10.9f, 0.2f, -48.6f), new Vector3(1.7f, 0.08f, 0.62f), PrototypeMaterial.Create(new Color(0.94f, 0.58f, 0.1f), 0.18f));
+            pool.position = Vector3.forward * 6.4f;
+        }
+
+        private static void CreateMoundSurface()
+        {
+            const int segments = 32;
+            const int rings = 5;
+            const float radiusX = 1.72f;
+            const float radiusZ = 1.42f;
+            const float height = 0.105f;
+            const float baseY = 0.026f;
+
+            Vector3[] vertices = new Vector3[1 + rings * segments];
+            vertices[0] = new Vector3(0f, baseY + height, 0f);
+            for (int ring = 1; ring <= rings; ring++)
+            {
+                float radius = ring / (float)rings;
+                float y = baseY + height * Mathf.Pow(1f - radius * radius, 2f);
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    float angle = segment / (float)segments * Mathf.PI * 2f;
+                    vertices[1 + (ring - 1) * segments + segment] = new Vector3(
+                        Mathf.Cos(angle) * radiusX * radius,
+                        y,
+                        Mathf.Sin(angle) * radiusZ * radius);
+                }
+            }
+
+            int[] triangles = new int[segments * 3 + (rings - 1) * segments * 6];
+            int triangle = 0;
+            for (int segment = 0; segment < segments; segment++)
+            {
+                triangles[triangle++] = 0;
+                triangles[triangle++] = 1 + (segment + 1) % segments;
+                triangles[triangle++] = 1 + segment;
+            }
+            for (int ring = 1; ring < rings; ring++)
+            {
+                int inner = 1 + (ring - 1) * segments;
+                int outer = 1 + ring * segments;
+                for (int segment = 0; segment < segments; segment++)
+                {
+                    int next = (segment + 1) % segments;
+                    triangles[triangle++] = inner + segment;
+                    triangles[triangle++] = outer + next;
+                    triangles[triangle++] = outer + segment;
+                    triangles[triangle++] = inner + segment;
+                    triangles[triangle++] = inner + next;
+                    triangles[triangle++] = outer + next;
+                }
+            }
+
+            Mesh mesh = new Mesh { name = "Low Profile Pitching Mound" };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+
+            GameObject mound = new GameObject("Low Profile Pitching Mound");
+            mound.transform.position = new Vector3(0f, 0f, -12.5f);
+            mound.AddComponent<MeshFilter>().sharedMesh = mesh;
+            mound.AddComponent<MeshRenderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                new Color(0.34f, 0.16f, 0.075f),
+                new Color(0.52f, 0.27f, 0.11f),
+                0.8f,
+                1f);
+            mound.AddComponent<MeshCollider>().sharedMesh = mesh;
+        }
+
+        private static void CreateFlatEllipse(string name, Vector3 center, float radiusX, float radiusZ, Color color)
+        {
+            const int segments = 40;
+            Vector3[] vertices = new Vector3[segments + 1];
+            int[] triangles = new int[segments * 3];
+            vertices[0] = Vector3.zero;
+            for (int segment = 0; segment < segments; segment++)
+            {
+                float angle = segment / (float)segments * Mathf.PI * 2f;
+                vertices[segment + 1] = new Vector3(Mathf.Cos(angle) * radiusX, 0f, Mathf.Sin(angle) * radiusZ);
+                triangles[segment * 3] = 0;
+                triangles[segment * 3 + 1] = (segment + 1) % segments + 1;
+                triangles[segment * 3 + 2] = segment + 1;
+            }
+
+            Mesh mesh = new Mesh { name = name };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            GameObject ellipse = new GameObject(name);
+            ellipse.transform.position = center;
+            ellipse.AddComponent<MeshFilter>().sharedMesh = mesh;
+            ellipse.AddComponent<MeshRenderer>().sharedMaterial = PrototypeMaterial.CreateSurface(
+                color * 0.72f,
+                color,
+                0.82f,
+                1f);
         }
 
         private static void ApplySceneryMaterials(Transform root)
@@ -158,7 +362,12 @@ namespace PlasticBallLab.Presentation
                     materials[index] = SceneryMaterial(name);
                 }
                 renderer.sharedMaterials = materials;
-                renderer.shadowCastingMode = ShadowCastingMode.On;
+                bool noisyFenceShadow = renderer.name.Contains("Fence Slat")
+                    || renderer.name.Contains("Side Fence")
+                    || renderer.name.Contains("Fence Rail");
+                renderer.shadowCastingMode = noisyFenceShadow
+                    ? ShadowCastingMode.Off
+                    : ShadowCastingMode.On;
                 renderer.receiveShadows = true;
             }
         }
@@ -223,6 +432,18 @@ namespace PlasticBallLab.Presentation
 
         private static void CreateChalkLine(string name, Vector3 position, Vector3 scale) =>
             DisableCollider(Primitive(name, PrimitiveType.Cube, position, scale, Chalk));
+
+        private static void CreateChalkBetween(string name, Vector3 start, Vector3 end, float width)
+        {
+            Vector3 delta = end - start;
+            GameObject line = Primitive(
+                name,
+                PrimitiveType.Cube,
+                (start + end) * 0.5f,
+                new Vector3(width, 0.018f, delta.magnitude),
+                Chalk);
+            line.transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+        }
 
         private static GameObject Primitive(string name, PrimitiveType primitive, Vector3 position, Vector3 scale, Color color)
         {
