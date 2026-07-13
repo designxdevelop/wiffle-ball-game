@@ -12,13 +12,15 @@ namespace PlasticBallLab.GameRules
         private BattingLabController battingLab;
         private BattingLabMatchupController matchup;
         private readonly BackyardGameRules rules = new BackyardGameRules();
-        private GameObject firstRunner;
-        private GameObject secondRunner;
-        private GameObject thirdRunner;
+        private AutomaticRunnerVisual batterRunner;
+        private AutomaticRunnerVisual firstRunner;
+        private AutomaticRunnerVisual secondRunner;
+        private AutomaticRunnerVisual thirdRunner;
         private bool showOnboarding = true;
         private bool paused;
         private bool resolvingPlay;
         private bool waitingForContactPresentation;
+        private float contactPresentationDeadline;
         private PlayOutcome pendingContact;
         private string headline = "WELCOME TO THE YARD";
         private string detail = "Three innings. Three outs per side.";
@@ -28,6 +30,7 @@ namespace PlasticBallLab.GameRules
         private AutomaticFielderVisual rover;
         private AutomaticFielderVisual rightFielder;
         private AutomaticFielderVisual pitcherFielder;
+        private RightFieldCoveVisual rightFieldCove;
 
         public void Initialize(
             PitchLabController pitchController,
@@ -44,6 +47,7 @@ namespace PlasticBallLab.GameRules
             SetLabTelemetry(false);
             CreateAutomaticDefense();
             CreateRunnerMarkers();
+            rightFieldCove = FindAnyObjectByType<RightFieldCoveVisual>();
             RestartGame();
         }
 
@@ -109,30 +113,81 @@ namespace PlasticBallLab.GameRules
             if (resolvingPlay || rules.State.GameOver) return;
             resolvingPlay = true;
             waitingForContactPresentation = true;
+            contactPresentationDeadline = Time.unscaledTime + 6.2f;
             SetInputBlocked(true);
-            pendingContact = AutomaticFieldResolver.Resolve(contact, rules.State.RunnerOnFirst);
-            SendFielderToBall(pendingContact.Zone, AutomaticFieldResolver.ProjectedLandingPoint(contact.ExitVelocity));
+            pendingContact = AutomaticFieldResolver.Resolve(contact, rules.State.RunnerOnFirst, pitchLab.SteadyWind);
+            if (pendingContact.Result != PlateResult.Foul)
+                battingLab.SetBatterVisible(false);
             headline = "BALL IN PLAY";
-            detail = $"Automatic defense reads {ZoneName(pendingContact.Zone)} · {contact.ExitVelocityMph:0} MPH · {contact.LaunchAngle:+0;-0;0}°";
+            detail = OpeningPlayDetail(pendingContact);
             bannerUntil = Time.unscaledTime + 8f;
-            StartCoroutine(ContactResolutionFallback());
+            StartCoroutine(PresentAutomaticPlay(pendingContact));
         }
 
         private void OnContactPresentationCompleted()
         {
             if (!waitingForContactPresentation) return;
             waitingForContactPresentation = false;
-            resolvingPlay = false;
-            ResolveOutcome(pendingContact, 1.35f);
         }
 
-        private IEnumerator ContactResolutionFallback()
+        private IEnumerator PresentAutomaticPlay(PlayOutcome outcome)
         {
-            yield return new WaitForSecondsRealtime(6.2f);
-            if (!waitingForContactPresentation) yield break;
+            AutomaticPlayPlan plan = outcome.AutomaticPlay;
+            AutomaticFielderVisual fielder = FielderFor(plan.Fielder);
+            PrepareRunnerMovement(outcome);
+            if (outcome.Zone == FieldZone.Pool)
+                rightFieldCove?.ScrambleTo(plan.InterceptPoint);
+
+            float sequenceStart = Time.unscaledTime;
+            if (fielder != null && plan.Security != BallSecurity.None)
+            {
+                fielder.BreakToward(plan.InterceptPoint, Mathf.Max(0.2f, plan.SecureTime));
+                yield return WaitUntilPlayTime(sequenceStart, plan.SecureTime);
+                bool airCatch = plan.Security == BallSecurity.AirCatch;
+                fielder.SecureBall(airCatch);
+                battingLab.SecureTrackedBattedBall();
+                headline = airCatch ? "AIR CATCH" : "BALL SECURED";
+                detail = airCatch
+                    ? $"{FielderName(plan.Fielder)} closes on the landing point and makes the catch"
+                    : $"{FielderName(plan.Fielder)} gets the ball into hand";
+                bannerUntil = Time.unscaledTime + 3f;
+
+                if (airCatch)
+                {
+                    batterRunner.RunPath(0.52f, BackyardFieldGeometry.HomePlate);
+                }
+                else if (plan.HasThrow)
+                {
+                    yield return WaitUntilPlayTime(sequenceStart, plan.ThrowReleaseTime);
+                    Vector3 forcePosition = AutomaticFieldResolver.ForceBasePosition(plan.ThrowTarget);
+                    fielder.FaceThrow(forcePosition);
+                    headline = $"THROW TO {ForceBaseName(plan.ThrowTarget).ToUpperInvariant()}";
+                    detail = plan.BallWinsRace ? "Ball and runner converge on the bag" : "Runner is already pressing the play";
+                    bannerUntil = Time.unscaledTime + 3f;
+                    StartCoroutine(AnimateThrow(fielder.transform.position, forcePosition, plan.BallArrivalTime - plan.ThrowReleaseTime));
+                    yield return WaitUntilPlayTime(sequenceStart, Mathf.Max(plan.BallArrivalTime, plan.RunnerArrivalTime));
+                    FinishForceRace(outcome);
+                }
+            }
+            else if (plan.RunnerArrivalTime > 0f)
+            {
+                float revealTime = Mathf.Min(1.45f, plan.RunnerArrivalTime);
+                yield return WaitUntilPlayTime(sequenceStart, revealTime);
+                headline = outcome.Headline;
+                detail = outcome.Detail;
+                bannerUntil = Time.unscaledTime + Mathf.Max(2.5f, plan.RunnerArrivalTime - revealTime);
+                yield return WaitUntilPlayTime(sequenceStart, plan.RunnerArrivalTime);
+            }
+
+            if (plan.Security == BallSecurity.AirCatch)
+                yield return new WaitForSecondsRealtime(0.52f);
+
+            while (waitingForContactPresentation && Time.unscaledTime < contactPresentationDeadline)
+                yield return null;
+
             waitingForContactPresentation = false;
             resolvingPlay = false;
-            ResolveOutcome(pendingContact, 1.35f);
+            ResolveOutcome(outcome, 1.65f);
         }
 
         private void ResolveOutcome(PlayOutcome outcome, float holdSeconds)
@@ -157,6 +212,7 @@ namespace PlasticBallLab.GameRules
             ReturnFieldersHome();
             if (transition.GameEnded)
             {
+                battingLab.SetBatterVisible(true);
                 headline = "FINAL";
                 detail = transition.Detail;
                 bannerUntil = float.PositiveInfinity;
@@ -166,10 +222,21 @@ namespace PlasticBallLab.GameRules
 
             if (transition.HalfEnded)
             {
+                resolvingPlay = true;
+                bool playerPitches = rules.State.BattingSide == BattingSide.Home;
+                headline = playerPitches ? $"BOTTOM {rules.State.Inning}" : $"TOP {rules.State.Inning}";
+                detail = playerPitches
+                    ? "Side retired. Take the mound and get three outs."
+                    : "Side retired. Grab a bat and start the next inning.";
+                bannerUntil = Time.unscaledTime + 2.8f;
+                yield return new WaitForSecondsRealtime(2.8f);
+                battingLab.SetBatterVisible(true);
                 matchup.SetGameRole(rules.State.BattingSide == BattingSide.Visitors);
+                resolvingPlay = false;
             }
             else
             {
+                battingLab.SetBatterVisible(true);
                 battingLab.ResetAtBat();
             }
             SetInputBlocked(false);
@@ -191,6 +258,7 @@ namespace PlasticBallLab.GameRules
             paused = false;
             resolvingPlay = false;
             waitingForContactPresentation = false;
+            battingLab.SetBatterVisible(true);
             rules.ResetGame();
             showOnboarding = true;
             headline = "WELCOME TO THE YARD";
@@ -231,9 +299,9 @@ namespace PlasticBallLab.GameRules
                 pitcherFielder = pitcher.AddComponent<AutomaticFielderVisual>();
                 pitcherFielder.InitializeExisting(pitcher.transform.position);
             }
-            leftFielder = CreateFielder(defense, "Left Fielder", new Vector3(-12.5f, 0.03f, -21f));
-            rover = CreateFielder(defense, "Center Rover", new Vector3(0f, 0.03f, -25f));
-            rightFielder = CreateFielder(defense, "Right Fielder", new Vector3(12.5f, 0.03f, -21f));
+            leftFielder = CreateFielder(defense, "Left Fielder", BackyardFieldGeometry.LeftFielder);
+            rover = CreateFielder(defense, "Center Rover", BackyardFieldGeometry.CenterRover);
+            rightFielder = CreateFielder(defense, "Right Fielder", BackyardFieldGeometry.RightFielder);
         }
 
         private static AutomaticFielderVisual CreateFielder(Transform parent, string name, Vector3 position)
@@ -245,12 +313,16 @@ namespace PlasticBallLab.GameRules
             return visual;
         }
 
-        private void SendFielderToBall(FieldZone zone, Vector3 landingPoint)
+        private AutomaticFielderVisual FielderFor(DefensiveRole role)
         {
-            if (zone == FieldZone.Infield) pitcherFielder?.BreakToward(landingPoint);
-            else if (zone == FieldZone.LeftField || zone == FieldZone.LeftGap) leftFielder.BreakToward(landingPoint);
-            else if (zone == FieldZone.RightField || zone == FieldZone.RightGap || zone == FieldZone.Pool) rightFielder.BreakToward(landingPoint);
-            else rover.BreakToward(landingPoint);
+            switch (role)
+            {
+                case DefensiveRole.Pitcher: return pitcherFielder;
+                case DefensiveRole.LeftFielder: return leftFielder;
+                case DefensiveRole.RightFielder: return rightFielder;
+                case DefensiveRole.CenterRover: return rover;
+                default: return null;
+            }
         }
 
         private void ReturnFieldersHome()
@@ -264,29 +336,200 @@ namespace PlasticBallLab.GameRules
         private void CreateRunnerMarkers()
         {
             Transform runners = new GameObject("Automatic Baserunners").transform;
-            firstRunner = CreateRunner(runners, "Runner On First", BackyardFieldGeometry.FirstBase, 135f);
-            secondRunner = CreateRunner(runners, "Runner On Second", BackyardFieldGeometry.SecondBase, 180f);
-            thirdRunner = CreateRunner(runners, "Runner On Third", BackyardFieldGeometry.ThirdBase, -135f);
+            batterRunner = CreateRunner(runners, "Batter Runner", BackyardFieldGeometry.HomePlate, 155f);
+            firstRunner = CreateRunner(runners, "Runner From First", BackyardFieldGeometry.FirstBase, 155f);
+            secondRunner = CreateRunner(runners, "Runner From Second", BackyardFieldGeometry.SecondBase, -155f);
+            thirdRunner = CreateRunner(runners, "Runner From Third", BackyardFieldGeometry.ThirdBase, -25f);
         }
 
-        private static GameObject CreateRunner(Transform parent, string name, Vector3 position, float yaw)
+        private static AutomaticRunnerVisual CreateRunner(Transform parent, string name, Vector3 position, float yaw)
         {
             GameObject runner = new GameObject(name);
             runner.name = name;
             runner.transform.SetParent(parent);
             runner.transform.position = position;
             runner.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            Transform model = PrototypePlayerVisual.CreateRunnerModel($"{name} Model");
-            model.SetParent(runner.transform, false);
-            model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            return runner;
+            AutomaticRunnerVisual visual = runner.AddComponent<AutomaticRunnerVisual>();
+            visual.Initialize(name);
+            visual.Place(position, false);
+            return visual;
         }
 
         private void UpdateRunnerMarkers()
         {
-            if (firstRunner != null) firstRunner.SetActive(rules.State.RunnerOnFirst);
-            if (secondRunner != null) secondRunner.SetActive(rules.State.RunnerOnSecond);
-            if (thirdRunner != null) thirdRunner.SetActive(rules.State.RunnerOnThird);
+            batterRunner?.Place(BackyardFieldGeometry.HomePlate, false);
+            firstRunner?.Place(BackyardFieldGeometry.FirstBase, rules.State.RunnerOnFirst);
+            secondRunner?.Place(BackyardFieldGeometry.SecondBase, rules.State.RunnerOnSecond);
+            thirdRunner?.Place(BackyardFieldGeometry.ThirdBase, rules.State.RunnerOnThird);
+        }
+
+        private void PrepareRunnerMovement(PlayOutcome outcome)
+        {
+            AutomaticPlayPlan plan = outcome.AutomaticPlay;
+            bool firstOccupied = rules.State.RunnerOnFirst;
+            bool secondOccupied = rules.State.RunnerOnSecond;
+            bool thirdOccupied = rules.State.RunnerOnThird;
+
+            batterRunner.Place(BackyardFieldGeometry.HomePlate, outcome.Result != PlateResult.Foul);
+            firstRunner.Place(BackyardFieldGeometry.FirstBase, firstOccupied);
+            secondRunner.Place(BackyardFieldGeometry.SecondBase, secondOccupied);
+            thirdRunner.Place(BackyardFieldGeometry.ThirdBase, thirdOccupied);
+
+            if (outcome.Result == PlateResult.Foul) return;
+
+            if (outcome.Result == PlateResult.Flyout)
+            {
+                batterRunner.RunPath(
+                    Mathf.Max(0.35f, plan.SecureTime * 0.82f),
+                    Vector3.Lerp(BackyardFieldGeometry.HomePlate, BackyardFieldGeometry.FirstBase, 0.34f));
+                return;
+            }
+
+            if (outcome.Result == PlateResult.Groundout)
+            {
+                batterRunner.RunPath(2.15f, BackyardFieldGeometry.FirstBase);
+                if (firstOccupied && plan.ThrowTarget == ForceBase.Second)
+                    firstRunner.RunPath(plan.RunnerArrivalTime, BackyardFieldGeometry.SecondBase);
+                return;
+            }
+
+            // Runner animation follows the same result BackyardGameRules will
+            // apply, rather than duplicating the resolver's presentation hint.
+            // This keeps a single visibly ending at first even if a future
+            // automatic-defense implementation changes its internal plan.
+            int bases = BasesForOutcome(outcome.Result);
+            if (bases <= 0) return;
+            RunBases(batterRunner, 0, bases, plan.RunnerArrivalTime);
+            if (firstOccupied) RunBases(firstRunner, 1, bases);
+            if (secondOccupied) RunBases(secondRunner, 2, bases);
+            if (thirdOccupied) RunBases(thirdRunner, 3, bases);
+        }
+
+        private static void RunBases(AutomaticRunnerVisual runner, int startingBase, int bases, float requestedDuration = 0f)
+        {
+            Vector3 start = BasePosition(startingBase);
+            int steps = Mathf.Min(bases, 4 - startingBase);
+            Vector3[] route = new Vector3[steps];
+            float distance = 0f;
+            Vector3 previous = start;
+            for (int index = 0; index < steps; index++)
+            {
+                route[index] = BasePosition(startingBase + index + 1);
+                distance += Vector3.Distance(previous, route[index]);
+                previous = route[index];
+            }
+            float duration = requestedDuration > 0f ? requestedDuration : distance / 5.15f;
+            runner.RunPath(duration, route);
+        }
+
+        private static Vector3 BasePosition(int baseIndex)
+        {
+            switch (baseIndex)
+            {
+                case 1: return BackyardFieldGeometry.FirstBase;
+                case 2: return BackyardFieldGeometry.SecondBase;
+                case 3: return BackyardFieldGeometry.ThirdBase;
+                default: return BackyardFieldGeometry.HomePlate;
+            }
+        }
+
+        public static int BasesForOutcome(PlateResult result)
+        {
+            switch (result)
+            {
+                case PlateResult.Single: return 1;
+                case PlateResult.Double:
+                case PlateResult.PoolRuleDouble: return 2;
+                case PlateResult.Triple: return 3;
+                case PlateResult.HomeRun: return 4;
+                default: return 0;
+            }
+        }
+
+        private static IEnumerator WaitUntilPlayTime(float sequenceStart, float targetTime)
+        {
+            while (Time.unscaledTime - sequenceStart < targetTime)
+                yield return null;
+        }
+
+        private IEnumerator AnimateThrow(Vector3 origin, Vector3 destination, float duration)
+        {
+            GameObject throwBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            throwBall.name = "Automatic Fielding Throw";
+            throwBall.transform.localScale = Vector3.one * 0.13f;
+            Collider throwCollider = throwBall.GetComponent<Collider>();
+            if (throwCollider != null) throwCollider.enabled = false;
+            Renderer renderer = throwBall.GetComponent<Renderer>();
+            renderer.sharedMaterial = PrototypeMaterial.Create(new Color(0.98f, 0.94f, 0.76f), 0.3f);
+            TrailRenderer trail = throwBall.AddComponent<TrailRenderer>();
+            trail.time = 0.28f;
+            trail.startWidth = 0.045f;
+            trail.endWidth = 0.006f;
+            trail.material = PrototypeMaterial.CreateTrail();
+            trail.startColor = new Color(1f, 0.78f, 0.2f, 0.95f);
+            trail.endColor = new Color(1f, 0.5f, 0.08f, 0.05f);
+
+            Vector3 start = origin + Vector3.up * 1.25f;
+            Vector3 end = destination + Vector3.up * 0.72f;
+            float elapsed = 0f;
+            duration = Mathf.Max(0.16f, duration);
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float progress = Mathf.Clamp01(elapsed / duration);
+                throwBall.transform.position = Vector3.Lerp(start, end, progress)
+                    + Vector3.up * (Mathf.Sin(progress * Mathf.PI) * 0.65f);
+                yield return null;
+            }
+            Destroy(throwBall);
+        }
+
+        private void FinishForceRace(PlayOutcome outcome)
+        {
+            AutomaticPlayPlan plan = outcome.AutomaticPlay;
+            if (plan.BallWinsRace)
+            {
+                headline = $"OUT AT {ForceBaseName(plan.ThrowTarget).ToUpperInvariant()}";
+                detail = "The secured ball reaches the bag before the forced runner";
+                if (plan.ThrowTarget == ForceBase.First) batterRunner.Place(BackyardFieldGeometry.FirstBase, false);
+                else if (plan.ThrowTarget == ForceBase.Second) firstRunner.Place(BackyardFieldGeometry.SecondBase, false);
+            }
+            else
+            {
+                headline = "SAFE";
+                detail = $"Runner reaches {ForceBaseName(plan.ThrowTarget)} before the throw";
+            }
+            bannerUntil = Time.unscaledTime + 2.5f;
+        }
+
+        private static string OpeningPlayDetail(PlayOutcome outcome)
+        {
+            AutomaticPlayPlan plan = outcome.AutomaticPlay;
+            if (plan.Fielder == DefensiveRole.None)
+                return outcome.Result == PlateResult.HomeRun ? "It is carrying beyond the wall" : "The house rule is in play";
+            return $"{FielderName(plan.Fielder)} breaks toward {ZoneName(outcome.Zone)}";
+        }
+
+        private static string FielderName(DefensiveRole role)
+        {
+            switch (role)
+            {
+                case DefensiveRole.Pitcher: return "Pitcher";
+                case DefensiveRole.LeftFielder: return "Left fielder";
+                case DefensiveRole.RightFielder: return "Right fielder";
+                default: return "Center rover";
+            }
+        }
+
+        private static string ForceBaseName(ForceBase forceBase)
+        {
+            switch (forceBase)
+            {
+                case ForceBase.First: return "first";
+                case ForceBase.Second: return "second";
+                case ForceBase.Third: return "third";
+                default: return "home";
+            }
         }
 
         private void OnGUI()
@@ -301,34 +544,34 @@ namespace PlasticBallLab.GameRules
 
         private void DrawScoreboard()
         {
-            float width = 480f;
+            float width = 560f;
             float x = Screen.width * 0.5f - width * 0.5f;
-            Rect panel = new Rect(x, 18f, width, 128f);
+            Rect panel = new Rect(x, 18f, width, 138f);
             string half = rules.State.BattingSide == BattingSide.Visitors ? "TOP" : "BOTTOM";
             string inning = rules.State.Inning > BackyardGameRules.RegulationInnings ? $"EXTRA {rules.State.Inning}" : $"{half} {rules.State.Inning}";
             BackyardHud.Panel(panel, $"{inning}  ·  PA {rules.State.PlateAppearance}", "BACKYARD QUICK GAME");
-            BackyardHud.Metric(new Rect(x + 20f, 68f, 205f, 28f), $"YOU  {rules.State.VisitorRuns}");
-            BackyardHud.Metric(new Rect(x + 245f, 68f, 205f, 28f), $"CPU  {rules.State.HomeRuns}");
-            BackyardHud.Label(new Rect(x + 20f, 101f, 205f, 24f), $"COUNT  {rules.State.Balls}–{rules.State.Strikes}");
-            BackyardHud.Label(new Rect(x + 245f, 101f, 145f, 24f), $"OUTS  {rules.State.Outs}/3");
-            DrawBaseDiamond(new Vector2(x + 434f, 122f));
+            BackyardHud.Metric(new Rect(x + 24f, 72f, 220f, 30f), $"YOU  {rules.State.VisitorRuns}");
+            BackyardHud.Metric(new Rect(x + 282f, 72f, 220f, 30f), $"CPU  {rules.State.HomeRuns}");
+            BackyardHud.Label(new Rect(x + 24f, 107f, 220f, 26f), $"COUNT  {rules.State.Balls}–{rules.State.Strikes}");
+            BackyardHud.Label(new Rect(x + 282f, 107f, 160f, 26f), $"OUTS  {rules.State.Outs}/3");
+            DrawBaseDiamond(new Vector2(x + 513f, 132f));
         }
 
         private void DrawContextControls()
         {
             if (showOnboarding || paused || rules.State.GameOver) return;
-            float width = 620f;
+            float width = 760f;
             float x = Screen.width * 0.5f - width * 0.5f;
             float y = Screen.height - 56f;
-            Rect panel = new Rect(x, y, width, 38f);
+            Rect panel = new Rect(x, y, width, 40f);
             GUI.color = new Color(0f, 0f, 0f, 0.66f);
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = Color.white;
             string controls = rules.State.BattingSide == BattingSide.Visitors
                 ? "WASD AIM   SPACE/F CONTACT   G POWER   B BUNT"
                 : "MOUSE/WASD AIM   Q/E POWER   1–5 PITCH   SPACE THROW";
-            BackyardHud.Label(new Rect(x + 18f, y + 7f, 500f, 26f), controls);
-            BackyardHud.MutedLabel(new Rect(x + 500f, y + 9f, 110f, 24f), "F2 LAB DATA");
+            BackyardHud.Label(new Rect(x + 18f, y + 7f, 610f, 26f), controls);
+            BackyardHud.MutedLabel(new Rect(x + 636f, y + 9f, 110f, 24f), "F2 LAB DATA");
         }
 
         private void DrawBaseDiamond(Vector2 center)
@@ -348,24 +591,24 @@ namespace PlasticBallLab.GameRules
 
         private void DrawResultBanner()
         {
-            float x = Screen.width * 0.5f - 260f;
-            Rect panel = new Rect(x, 158f, 520f, 82f);
-            BackyardHud.Panel(panel, detail, headline);
+            float x = Screen.width * 0.5f - 340f;
+            Rect panel = new Rect(x, 170f, 680f, 118f);
+            BackyardHud.ResultPanel(panel, headline, detail);
         }
 
         private void DrawOnboarding()
         {
-            float x = Screen.width * 0.5f - 310f;
-            float y = Screen.height * 0.5f - 205f;
-            Rect panel = new Rect(x, y, 620f, 410f);
+            float x = Screen.width * 0.5f - 380f;
+            float y = Screen.height * 0.5f - 235f;
+            Rect panel = new Rect(x, y, 760f, 470f);
             BackyardHud.Panel(panel, "A complete three-inning backyard game", "FIRST TO THE PLATE");
-            BackyardHud.Metric(new Rect(x + 28f, y + 72f, 564f, 34f), "YOU BAT TOP · YOU PITCH BOTTOM");
-            BackyardHud.Label(new Rect(x + 28f, y + 118f, 564f, 58f), "Play three fast innings with three outs per side. Ties continue into extras; the home side can walk it off.");
-            BackyardHud.Label(new Rect(x + 28f, y + 184f, 564f, 28f), "BATTING   WASD aim · Space/F contact · G power · B bunt");
-            BackyardHud.Label(new Rect(x + 28f, y + 219f, 564f, 28f), "PITCHING  Mouse/WASD aim · Q/E power · 1–5 pitch · Space throw");
-            BackyardHud.Label(new Rect(x + 28f, y + 254f, 564f, 42f), "FIELDING  Automatic zone defense resolves fair/foul, outs, hits, the wall, and the right-field pool double.");
-            BackyardHud.MutedLabel(new Rect(x + 28f, y + 304f, 564f, 24f), "ESC / P pauses · F2 toggles optional lab telemetry");
-            if (BackyardHud.Button(new Rect(x + 155f, y + 345f, 310f, 42f), "PLAY BALL  [ENTER / SPACE]", true)) StartGame();
+            BackyardHud.Metric(new Rect(x + 32f, y + 76f, 696f, 34f), "YOU BAT TOP · YOU PITCH BOTTOM");
+            BackyardHud.Label(new Rect(x + 32f, y + 122f, 696f, 58f), "Play three fast innings with three outs per side. Ties continue into extras; the home side can walk it off.");
+            BackyardHud.Label(new Rect(x + 32f, y + 190f, 696f, 28f), "BATTING   Aim at the pitch · Space/F contact · G power · B bunt");
+            BackyardHud.Label(new Rect(x + 32f, y + 226f, 696f, 28f), "PITCHING  Mouse/WASD aim · Q/E power · 1–5 pitch · Space throw");
+            BackyardHud.Label(new Rect(x + 32f, y + 264f, 696f, 56f), "LIVE PLAY  Fielders break, catch or pick up, then throw. Runners move automatically along the base paths.");
+            BackyardHud.MutedLabel(new Rect(x + 32f, y + 330f, 696f, 24f), "ESC / P pauses · F2 toggles optional lab telemetry");
+            if (BackyardHud.Button(new Rect(x + 205f, y + 382f, 350f, 46f), "PLAY BALL  [ENTER / SPACE]", true)) StartGame();
         }
 
         private void DrawPauseOverlay()
@@ -385,7 +628,7 @@ namespace PlasticBallLab.GameRules
             Rect panel = new Rect(x, y, 460f, 250f);
             BackyardHud.Panel(panel, detail, "GAME COMPLETE");
             BackyardHud.Metric(new Rect(x + 40f, y + 92f, 380f, 36f), $"YOU {rules.State.VisitorRuns}  ·  CPU {rules.State.HomeRuns}");
-            if (BackyardHud.Button(new Rect(x + 52f, y + 160f, 356f, 44f), "PLAY ANOTHER INNING", true)) RestartGame();
+            if (BackyardHud.Button(new Rect(x + 52f, y + 160f, 356f, 44f), "PLAY ANOTHER GAME", true)) RestartGame();
         }
 
         private static string ZoneName(FieldZone zone)

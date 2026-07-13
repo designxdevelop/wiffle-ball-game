@@ -149,6 +149,11 @@ namespace PlasticBallLab.Presentation
             rearFoot = BlenderPlayerModel.FindBone(root, "RearFoot");
         }
 
+        public void SetVisible(bool visible)
+        {
+            if (root != null) root.gameObject.SetActive(visible);
+        }
+
         public void UpdatePose(bool leftHanded, Vector3 batHandle, float swingProgress, bool swinging)
         {
             float side = leftHanded ? -1f : 1f;

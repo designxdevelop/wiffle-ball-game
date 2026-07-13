@@ -1,3 +1,4 @@
+using PlasticBallLab.GameRules;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -72,9 +73,9 @@ namespace PlasticBallLab.Presentation
                 0.72f,
                 1f);
 
-            CreateBase("First Base", new Vector3(3.86f, 0.052f, -8.35f));
-            CreateBase("Third Base", new Vector3(-3.86f, 0.052f, -8.35f));
-            CreateBase("Second Base", new Vector3(0f, 0.052f, -16.55f));
+            CreateBase("First Base", BackyardFieldGeometry.FirstBase);
+            CreateBase("Third Base", BackyardFieldGeometry.ThirdBase);
+            CreateBase("Second Base", BackyardFieldGeometry.SecondBase);
 
             // All visible ground layers sit within a few centimeters of this
             // shared collision plane. A broad box prevents batted balls from
@@ -83,6 +84,7 @@ namespace PlasticBallLab.Presentation
             BoxCollider groundCollider = collisionGround.AddComponent<BoxCollider>();
             groundCollider.center = new Vector3(0f, -0.04f, 8f);
             groundCollider.size = new Vector3(90f, 0.12f, 120f);
+            groundCollider.material = CreatePhysicsMaterial("Backyard Turf Physics", 0.34f, 0.68f);
         }
 
         private static void CreateHomePlateArea()
@@ -102,8 +104,11 @@ namespace PlasticBallLab.Presentation
             CreateChalkLine("Left Batter Box Backstop End", new Vector3(1.24f, 0.049f, 0.59f), new Vector3(0.68f, 0.018f, 0.035f));
             CreateChalkLine("Right Batter Box Pitcher End", new Vector3(-1.24f, 0.049f, -1.23f), new Vector3(0.68f, 0.018f, 0.035f));
             CreateChalkLine("Right Batter Box Backstop End", new Vector3(-1.24f, 0.049f, 0.59f), new Vector3(0.68f, 0.018f, 0.035f));
-            CreateChalkBetween("Left Foul Chalk", new Vector3(-0.38f, 0.047f, 0.04f), new Vector3(-15.2f, 0.047f, -31f), 0.045f);
-            CreateChalkBetween("Right Foul Chalk", new Vector3(0.38f, 0.047f, 0.04f), new Vector3(15.2f, 0.047f, -31f), 0.045f);
+            // Carry fair territory to the actual side/center-wall corners. The
+            // previous chalk ended at x=15.2 while the wall spans x=29, leaving
+            // both corner fielders visibly parked in foul ground.
+            CreateChalkBetween("Left Foul Chalk", new Vector3(-0.38f, 0.047f, 0.04f), new Vector3(-28.2f, 0.047f, BackyardFieldGeometry.CenterWallZ + 0.3f), 0.055f);
+            CreateChalkBetween("Right Foul Chalk", new Vector3(0.38f, 0.047f, 0.04f), new Vector3(28.2f, 0.047f, BackyardFieldGeometry.CenterWallZ + 0.3f), 0.055f);
         }
 
         private static void CreateBase(string name, Vector3 position)
@@ -206,9 +211,9 @@ namespace PlasticBallLab.Presentation
                     sunlitCedar);
             }
 
-            CreateBoundaryCollider("Center Field Wall Collision", new Vector3(0f, 1.05f, -37f), new Vector3(60f, 2.1f, 0.22f));
-            CreateBoundaryCollider("Left Field Wall Collision", new Vector3(-29f, 1.05f, -13.5f), new Vector3(0.22f, 2.1f, 47f));
-            CreateBoundaryCollider("Right Field Wall Collision", new Vector3(29f, 1.05f, -13.5f), new Vector3(0.22f, 2.1f, 47f));
+            CreateBoundaryCollider("Center Field Wall Collision", new Vector3(0f, BackyardFieldGeometry.FenceHeight * 0.5f, BackyardFieldGeometry.CenterWallZ), new Vector3(60f, BackyardFieldGeometry.FenceHeight, 0.22f));
+            CreateBoundaryCollider("Left Field Wall Collision", new Vector3(-BackyardFieldGeometry.SideWallX, BackyardFieldGeometry.FenceHeight * 0.5f, -13.5f), new Vector3(0.22f, BackyardFieldGeometry.FenceHeight, 47f));
+            CreateBoundaryCollider("Right Field Wall Collision", new Vector3(BackyardFieldGeometry.SideWallX, BackyardFieldGeometry.FenceHeight * 0.5f, -13.5f), new Vector3(0.22f, BackyardFieldGeometry.FenceHeight, 47f));
         }
 
         private static void CreateBoundaryCollider(string name, Vector3 center, Vector3 size)
@@ -217,43 +222,47 @@ namespace PlasticBallLab.Presentation
             BoxCollider collider = boundary.AddComponent<BoxCollider>();
             collider.center = center;
             collider.size = size;
+            collider.material = CreatePhysicsMaterial("Cedar Wall Physics", 0.32f, 0.42f);
         }
 
         private static void CreateRightFieldPool()
         {
-            Transform pool = new GameObject("Right Field Pool Beyond Fence").transform;
+            GameObject poolObject = new GameObject("Right Field McCovey Cove");
+            Transform pool = poolObject.transform;
             Material concrete = PrototypeMaterial.Create(new Color(0.69f, 0.64f, 0.51f), 0.14f);
             Material water = PrototypeMaterial.Create(new Color(0.035f, 0.4f, 0.62f), 0.52f);
             Material poolBlue = PrototypeMaterial.Create(new Color(0.06f, 0.24f, 0.36f), 0.34f);
             Material metal = PrototypeMaterial.Create(new Color(0.55f, 0.62f, 0.62f), 0.62f);
 
-            CreatePart("Pool Patio", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.025f, -48.2f), new Vector3(10.4f, 0.06f, 7.0f), concrete);
-            GameObject waterSurface = CreatePart("Pool Water", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.11f, -48.2f), new Vector3(7.7f, 0.08f, 4.35f), water);
+            const float centerX = -15f;
+            const float centerZ = -42.7f;
+            CreatePart("Cove Patio", PrimitiveType.Cube, pool, new Vector3(centerX, 0.025f, centerZ), new Vector3(17.4f, 0.06f, 8.7f), concrete);
+            GameObject waterSurface = CreatePart("Right Field Cove Water", PrimitiveType.Cube, pool, new Vector3(centerX, 0.11f, centerZ), new Vector3(15.5f, 0.08f, 7f), water);
             Collider waterCollider = waterSurface.GetComponent<Collider>();
             if (waterCollider != null) waterCollider.enabled = true;
 
-            CreatePart("Pool Left Coping", PrimitiveType.Cube, pool, new Vector3(5.78f, 0.18f, -48.2f), new Vector3(0.34f, 0.22f, 4.9f), concrete);
-            CreatePart("Pool Right Coping", PrimitiveType.Cube, pool, new Vector3(13.82f, 0.18f, -48.2f), new Vector3(0.34f, 0.22f, 4.9f), concrete);
-            CreatePart("Pool Near Coping", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.18f, -45.86f), new Vector3(8.35f, 0.22f, 0.34f), concrete);
-            CreatePart("Pool Far Coping", PrimitiveType.Cube, pool, new Vector3(9.8f, 0.18f, -50.54f), new Vector3(8.35f, 0.22f, 0.34f), concrete);
-            CreatePart("Pool Inner Wall", PrimitiveType.Cube, pool, new Vector3(9.8f, -0.18f, -48.2f), new Vector3(7.8f, 0.5f, 4.45f), poolBlue);
+            CreatePart("Cove Inner Coping", PrimitiveType.Cube, pool, new Vector3(-7.05f, 0.18f, centerZ), new Vector3(0.34f, 0.22f, 7.55f), concrete);
+            CreatePart("Cove Outer Coping", PrimitiveType.Cube, pool, new Vector3(-22.95f, 0.18f, centerZ), new Vector3(0.34f, 0.22f, 7.55f), concrete);
+            CreatePart("Cove Near Coping", PrimitiveType.Cube, pool, new Vector3(centerX, 0.18f, -38.99f), new Vector3(16.25f, 0.22f, 0.34f), concrete);
+            CreatePart("Cove Far Coping", PrimitiveType.Cube, pool, new Vector3(centerX, 0.18f, -46.41f), new Vector3(16.25f, 0.22f, 0.34f), concrete);
+            CreatePart("Cove Inner Wall", PrimitiveType.Cube, pool, new Vector3(centerX, -0.18f, centerZ), new Vector3(15.6f, 0.5f, 7.1f), poolBlue);
 
-            CreatePart("Pool Ladder Left", PrimitiveType.Cylinder, pool, new Vector3(7.05f, 0.72f, -46.1f), new Vector3(0.045f, 0.62f, 0.045f), metal);
-            CreatePart("Pool Ladder Right", PrimitiveType.Cylinder, pool, new Vector3(7.62f, 0.72f, -46.1f), new Vector3(0.045f, 0.62f, 0.045f), metal);
+            CreatePart("Cove Ladder Left", PrimitiveType.Cylinder, pool, new Vector3(-9.62f, 0.72f, -39.15f), new Vector3(0.045f, 0.62f, 0.045f), metal);
+            CreatePart("Cove Ladder Right", PrimitiveType.Cylinder, pool, new Vector3(-9.05f, 0.72f, -39.15f), new Vector3(0.045f, 0.62f, 0.045f), metal);
             for (int rung = 0; rung < 3; rung++)
             {
                 GameObject rungPart = CreatePart(
-                    $"Pool Ladder Rung {rung}",
+                    $"Cove Ladder Rung {rung}",
                     PrimitiveType.Cylinder,
                     pool,
-                    new Vector3(7.335f, 0.34f + rung * 0.28f, -46.1f),
+                    new Vector3(-9.335f, 0.34f + rung * 0.28f, -39.15f),
                     new Vector3(0.035f, 0.285f, 0.035f),
                     metal);
                 rungPart.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
             }
 
-            CreatePart("Striped Pool Float", PrimitiveType.Cube, pool, new Vector3(10.9f, 0.2f, -48.6f), new Vector3(1.7f, 0.08f, 0.62f), PrototypeMaterial.Create(new Color(0.94f, 0.58f, 0.1f), 0.18f));
-            pool.position = Vector3.forward * 6.4f;
+            RightFieldCoveVisual cove = poolObject.AddComponent<RightFieldCoveVisual>();
+            cove.Initialize();
         }
 
         private static void CreateMoundSurface()
@@ -319,7 +328,21 @@ namespace PlasticBallLab.Presentation
                 new Color(0.52f, 0.27f, 0.11f),
                 0.8f,
                 1f);
-            mound.AddComponent<MeshCollider>().sharedMesh = mesh;
+            MeshCollider moundCollider = mound.AddComponent<MeshCollider>();
+            moundCollider.sharedMesh = mesh;
+            moundCollider.material = CreatePhysicsMaterial("Packed Dirt Physics", 0.56f, 0.18f);
+        }
+
+        private static PhysicsMaterial CreatePhysicsMaterial(string name, float friction, float bounce)
+        {
+            return new PhysicsMaterial(name)
+            {
+                dynamicFriction = friction,
+                staticFriction = Mathf.Min(1f, friction + 0.08f),
+                bounciness = bounce,
+                frictionCombine = PhysicsMaterialCombine.Average,
+                bounceCombine = PhysicsMaterialCombine.Maximum
+            };
         }
 
         private static void CreateFlatEllipse(string name, Vector3 center, float radiusX, float radiusZ, Color color)
@@ -416,11 +439,14 @@ namespace PlasticBallLab.Presentation
         private static Transform CreateAimReticle()
         {
             Transform reticle = new GameObject("Aim Reticle").transform;
-            reticle.position = new Vector3(0f, 1.05f, 0.08f);
             Material material = PrototypeMaterial.Create(new Color(0.25f, 0.95f, 0.8f), 0.35f);
             GameObject horizontal = CreatePart("Aim Horizontal", PrimitiveType.Cylinder, reticle, Vector3.zero, new Vector3(0.015f, 0.13f, 0.015f), material);
             horizontal.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
             CreatePart("Aim Vertical", PrimitiveType.Cylinder, reticle, Vector3.zero, new Vector3(0.015f, 0.13f, 0.015f), material);
+            // Build children at the origin before moving the parent. Creating
+            // them after positioning the root left the world cross offset at
+            // home plate while the camera-space marker showed the true target.
+            reticle.position = new Vector3(0f, 1.05f, 0.08f);
             return reticle;
         }
 

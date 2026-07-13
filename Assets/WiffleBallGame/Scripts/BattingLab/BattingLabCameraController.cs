@@ -237,20 +237,6 @@ namespace PlasticBallLab.BattingLab
             DrawBorder(zone, 2f);
             GUI.color = previousColor;
 
-            if (pitchTarget == null) return;
-            Vector3 targetPoint = labCamera.WorldToScreenPoint(pitchTarget.position);
-            if (targetPoint.z <= 0f) return;
-            Vector2 screenTarget = new Vector2(targetPoint.x, Screen.height - targetPoint.y);
-            GUI.color = new Color(0.28f, 1f, 0.82f, 0.96f);
-            DrawTargetMarker(screenTarget, 16f, 3f);
-            GUI.color = previousColor;
-        }
-
-        private static void DrawTargetMarker(Vector2 center, float radius, float thickness)
-        {
-            DrawBorder(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), thickness);
-            GUI.DrawTexture(new Rect(center.x - 4f, center.y - thickness * 0.5f, 8f, thickness), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(center.x - thickness * 0.5f, center.y - 4f, thickness, 8f), Texture2D.whiteTexture);
         }
 
         private static void DrawBorder(Rect rect, float thickness)

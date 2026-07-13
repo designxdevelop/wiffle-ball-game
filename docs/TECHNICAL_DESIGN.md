@@ -74,6 +74,10 @@ Game feel may adjust the physically derived result after contact, but those adju
 
 The current Batting Lab implements this as a swept ball-versus-bat-segment query across consecutive fixed updates. Contact produces timing, quality, exit velocity, and launch-angle telemetry without replacing the aerodynamic flight model.
 
+Quick-game contact uses an anisotropic deterministic assist volume: vertical/lateral aim stays tight while pitch-depth tolerance widens the playable timing window. The physical output remains continuous. Launch and spray include exact swept-contact position, bat velocity direction, incoming movement, timing, and handedness; speed uses incoming/bat energy plus sweet-spot quality; spin derives as continuous backspin/topspin and sidespin rather than a fixed vector. Assistance changes acquisition, never adds RNG to human contact.
+
+After contact, every pitch family switches to one shared batted-ball aerodynamic configuration. Batted turbulence is zero and wind uses the explicit steady component, so identical human inputs produce identical velocity, spin, flight, and outcome. Deep flies use correctly signed backspin (`cross(exitDirection, up)` for flight toward the yard); topped balls receive topspin.
+
 ## Presentation architecture
 
 - The playable turf, dirt, plate, mound, chalk, backstop, strike zone, and targets are original procedural geometry created at runtime. World-space procedural shaders provide restrained mowing, soil, fog, and sky variation without third-party textures.
@@ -84,6 +88,7 @@ The current Batting Lab implements this as a swept ball-versus-bat-segment query
 - Batter handedness mirrors the stance, grip, aim, and swing. Pitcher handedness mirrors the throwing arm, delivery pose, release point, perforation/wake axes, and axial spin vector so horizontal break reverses while vertical break is preserved.
 - Pitch creation is delayed until the visual delivery reaches release, keeping CPU reads and the physical trajectory synchronized with the animation.
 - Role cameras remain presentation-only. The batter view is centered on the pitcher–plate axis; the pitcher view uses an offset over-shoulder composition.
+- Mouse pitch aim raycasts from the angled pitcher camera to the plate plane and shares the same explicit clamp as WASD/CPU aim, covering the full zone plus intentional off-edge targets. One corrected world-space reticle represents that aim; there is no duplicate camera-space target.
 - On meaningful contact, the camera eases behind and above the batted trajectory, looks slightly ahead of the ball, and returns smoothly to the active role view. Weak contact and bunts retain the stable role camera.
 - Completing the hit-follow return emits an at-bat completion event. Batting resets automatically and, when the player is batting, the matchup controller schedules the next CPU pitch.
 - Contact presentation exposes swing/contact events as sound-ready hooks and adds a restrained flash, camera impulse, and trail change. It does not modify global time scale, so input and physics remain responsive.
@@ -106,14 +111,16 @@ Prototype tuning values currently live on components so they can be edited rapid
 
 - `BackyardGameRules` owns the authoritative score, inning/half, count, outs, bases, plate appearances, extras, and game-over state. It is presentation-free and covered by edit-mode tests.
 - Pitch crossing produces an explicit called-ball/called-strike or swinging-strike input. Contact remains deterministic for the human player and feeds a separate automatic field resolver.
-- `AutomaticFieldResolver` consumes visible contact telemetry—exit vector, speed, launch angle, and contact quality—and deterministically maps it to fair/foul, field zone, out, hit, wall, or pool-rule results. Air outs require a catch classification. A grounded ball becomes an out only when modeled intercept, pickup/transfer, throw-flight, and runner-arrival times show the ball winning a force at first or second. It does not add hidden RNG to human contact.
+- `AutomaticFieldResolver` consumes visible contact telemetry—exit vector, speed, spin, contact point, launch angle, and contact quality—and deterministically maps it to fair/foul, field zone, out, hit, wall, or cove results. Its fixed-step predictor integrates the same `AerodynamicsModel`, batted config, spin decay, steady wind, turf rebound, and fence planes as the Rigidbody. It interpolates center/side-wall crossings and requires the ball center to pass above wall height plus ball radius. Direct clearance is always a home run, including a cove splash; a cove double requires a recorded fair-territory ground contact followed by an above-wall crossing and a landing inside the cove bounds. A below-wall crossing becomes a wall contact, never a home run. Its `PlayOutcome` includes an `AutomaticPlayPlan` containing the responsible fielder, intercept/splash point, security type/time, throw target/arrival, runner arrival, awarded bases, and race result. Air outs require an air-catch plan. A grounded ball becomes an out only when modeled intercept, pickup/transfer, throw-flight, and runner-arrival times show the ball winning a force at first or second. It does not add hidden RNG to human contact.
 - CPU pitch choice, command error, takes, chase decisions, aim, and swing timing retain bounded variation. Those decisions still enter the same pitch, contact, and rules boundaries as human commands.
-- The current four-person defense uses the existing modeled pitcher plus left, center-rover, and right fielders. A responsible fielder moves toward the projected landing area while authority remains in the automatic resolver.
-- Runners and fielders are presentation consumers of authoritative state. Controllable fielding and baserunning can later replace the automatic resolver by submitting the same `PlayOutcome` boundary without changing count, score, or inning logic.
+- The current four-person defense uses the existing modeled pitcher plus left, center-rover, and right fielders. Foul lines extend to the real wall corners so both corner fielders begin inside playable fair territory.
+- The behind-batter camera looks toward negative world Z and therefore mirrors world X on screen. First base, right field, the right fielder, and the cove consistently use negative world X; third/left field use positive world X. A regression test locks this convention so presentation labels and runner routes cannot silently swap sides again.
+- `BackyardGameController` stages the supplied plan before calling `BackyardGameRules.Apply`: fielder break, catch/pickup, throw flight, and runner arrival are visible before the result banner and state mutation. The physical batted ball is frozen, its trail cleared, and its renderers hidden at the catch/pickup beat before the separate throw visual begins. Static batter presentation is hidden while the batter-runner actor traverses a route derived from the authoritative `PlateResult`, preventing duplicate silhouettes or a single ending at the wrong base. `RightFieldCoveVisual` consumes resolved splash points and animates three kayakers without owning any scoring decision.
+- Runners and fielders remain presentation consumers of authoritative state. Controllable fielding and baserunning can later replace the automatic resolver by submitting the same `PlayOutcome` boundary without changing count, score, or inning logic.
 
 ## Presentation modes
 
-Normal play shows a compact scorebug, contextual input strip, transient play result, onboarding, pause, and final score. The original pitch/contact panels are hidden by default and toggled with `F2` as lab telemetry. This keeps tuning information available without making the player-facing game read like a developer prototype.
+Normal play shows a compact scorebug, contextual input strip, staged live-play result, explicit top/bottom transition card, onboarding, pause, and final score. The original pitch/contact panels are hidden by default and toggled with `F2` as lab telemetry. This keeps tuning information available without making the player-facing game read like a developer prototype.
 
 ## Multiplayer preparation
 
@@ -133,4 +140,5 @@ Unity physics should not be assumed deterministic across machines. A future onli
 - Play-mode trajectory tests after Unity is installed
 - Golden trajectory captures for tuned pitch presets
 - Automated checks for tunneling at supported ball and bat speeds
+- Edit-mode checks for deterministic catch/pickup plans, force-base selection, ball-versus-runner arrival, authoritative runner destinations, simulated wall clearance, direct cove home runs versus bounce-over cove doubles, fair-territory defender placement, batting-assist/timing bounds, continuous contact response, correct spin lift, handed spray mirroring, and angled-camera pitch aim across zone/off-edge targets
 - Human playtests as the release gate for feel

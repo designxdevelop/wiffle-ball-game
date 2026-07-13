@@ -10,10 +10,12 @@ The current playable build provides:
 
 - A three-inning quick game with three outs per side, extra innings, and walk-off endings
 - Authoritative balls, strikes, two-strike fouls, strikeouts, walks, outs, runs, and plate-appearance transitions
-- Automatic fair/foul and field-zone resolution for groundouts, flyouts, singles, doubles, triples, home runs, and a right-field pool-rule double
-- Force-at-second ground-ball situations, automatic runner advancement, and visible occupied bases
-- A four-person wiffle-ball defense: the pitcher plus three modeled fielders who break toward projected landing zones
-- A compact scorebug, contextual controls, first-game onboarding, pause, restart, and final-score flow
+- Deterministic fair/foul and field-zone resolution for groundouts, flyouts, singles, doubles, triples, direct wall-clearing home runs, and a right-field cove double only after a fair-territory bounce hops the wall
+- Visible automatic plays: fielders break to intercept, secure an air catch or ground pickup, and throw toward the correct force/return base
+- Dynamic batter-runners and occupied-base runners who traverse the real first/second/third/home geometry before the authoritative result is applied
+- Shared deterministic batted-ball flight prediction using the live drag, Magnus, spin-decay, steady-wind, contact-point, and wall geometry instead of vacuum-distance labels
+- A four-person wiffle-ball defense: the pitcher plus left, center-rover, and right fielders positioned inside the widened fair-territory lines
+- A compact readable scorebug, staged live-play banners, explicit half-inning cards, first-game onboarding, pause, restart, and final-score flow
 - Automatic top/bottom role changes: the player bats as the visitors and pitches against the CPU as the home defense
 - Optional `F2` lab telemetry for pitch selection, aim, power, timing, exit velocity, and launch angle
 
@@ -32,12 +34,15 @@ The current playable build provides:
 - Exit velocity, launch angle, restrained contact flash/camera impulse, sound-ready events, and contact slow motion
 - Rapid at-bat reset for pitch-after-pitch testing
 - A low-profile collidable mound, complete batter boxes/foul lines, and a full left/center/right backyard wall
-- A right-field pool beyond the home-run wall that batted balls can land in
+- A large right-field McCovey Cove homage beyond the wall: three kayakers scramble toward any splash, direct flights are home runs, and bounce-over splashes are pool-rule doubles
 - High-contrast spinning seams and perforations for batter-side depth judgment
 - Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
 - Original Blender-generated, skinned stylized pitcher and batter models with bone-driven ready stances, handed grip, swing, windup, lead-leg stride, release, and follow-through
 - Left- and right-handed batting and pitching; pitcher handedness mirrors release slots and horizontal pitch movement while preserving vertical break
 - Power swings use a readable load with near-contact timing cadence, a slightly wider collision assist, and legitimate wall-clearing exit speed; contact and power swings recover smoothly after misses without pausing global time
+- Contact, power, and bunt retain distinct output profiles while using forgiving deterministic swept-contact volumes suited to the quick game's CPU command variance
+- Continuous launch, spray, exit speed, backspin/topspin, and sidespin respond to timing, bat path, exact contact point, sweet spot, incoming movement, swing type, and handedness
+- Authored turf, packed-dirt, and cedar collision responses give grounders, hops, and wall balls distinct bounce/friction behavior
 - Pitch physics release synchronized to the visual delivery release point
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline
@@ -48,7 +53,7 @@ Controls:
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
 | `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, plastic riser, or submarine slider |
-| Mouse or `W` / `A` / `S` / `D` | Aim the pitch; WASD also aims the bat |
+| Mouse or `W` / `A` / `S` / `D` | Aim the pitch across the zone and off its edges; mouse/WASD also aim the bat |
 | `Q` / `E` | Decrease or increase pitch power |
 | `Space` | Throw a pitch or contact swing, depending on the controlled side |
 | `1` / `2` / `3` | Select contact, power, or bunt while batting |

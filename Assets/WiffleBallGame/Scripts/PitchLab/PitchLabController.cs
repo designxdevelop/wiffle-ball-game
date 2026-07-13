@@ -9,6 +9,10 @@ namespace PlasticBallLab.PitchLab
     public sealed class PitchLabController : MonoBehaviour
     {
         private static readonly Vector3 TargetPoint = new Vector3(0f, 1.05f, 0f);
+        public const float MinimumAimX = -1.25f;
+        public const float MaximumAimX = 1.25f;
+        public const float MinimumAimY = -0.65f;
+        public const float MaximumAimY = 1.1f;
 
         private WindField windField;
         private Transform aimReticle;
@@ -31,6 +35,7 @@ namespace PlasticBallLab.PitchLab
 
         public GameObject ActiveBall => activeBall;
         public bool LeftHanded => leftHanded;
+        public Vector3 SteadyWind => windField != null ? windField.SteadyWind : Vector3.zero;
         public bool PlayerInputEnabled { get; set; } = true;
         public bool InputBlocked { get; set; }
         public bool HudVisible { get; set; } = true;
@@ -80,8 +85,7 @@ namespace PlasticBallLab.PitchLab
                 (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f));
 
             aimOffset += aimInput * (1.1f * Time.deltaTime);
-            aimOffset.x = Mathf.Clamp(aimOffset.x, -1.25f, 1.25f);
-            aimOffset.y = Mathf.Clamp(aimOffset.y, -0.65f, 1.1f);
+            aimOffset = ClampAim(aimOffset);
 
             float powerInput = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
             power = Mathf.Clamp(power + powerInput * (0.35f * Time.deltaTime), 0.65f, 1.15f);
@@ -95,15 +99,28 @@ namespace PlasticBallLab.PitchLab
             previousMousePosition = mousePosition;
             if (!moved || labCamera == null) return;
 
-            Ray ray = labCamera.ScreenPointToRay(mousePosition);
-            Plane platePlane = new Plane(Vector3.forward, new Vector3(0f, 0f, 0.08f));
-            if (!platePlane.Raycast(ray, out float distance)) return;
-
-            Vector3 target = ray.GetPoint(distance);
-            aimOffset = new Vector2(
-                Mathf.Clamp(target.x - TargetPoint.x, -1.25f, 1.25f),
-                Mathf.Clamp(target.y - TargetPoint.y, -0.65f, 1.1f));
+            if (!TryAimFromScreenPoint(labCamera, mousePosition, out Vector2 projectedAim)) return;
+            aimOffset = projectedAim;
             UpdateAimReticle();
+        }
+
+        public static bool TryAimFromScreenPoint(Camera camera, Vector2 screenPoint, out Vector2 projectedAim)
+        {
+            projectedAim = Vector2.zero;
+            if (camera == null) return false;
+            Ray ray = camera.ScreenPointToRay(screenPoint);
+            Plane platePlane = new Plane(Vector3.forward, new Vector3(0f, 0f, 0.08f));
+            if (!platePlane.Raycast(ray, out float distance)) return false;
+            Vector3 target = ray.GetPoint(distance);
+            projectedAim = ClampAim(new Vector2(target.x - TargetPoint.x, target.y - TargetPoint.y));
+            return true;
+        }
+
+        public static Vector2 ClampAim(Vector2 aim)
+        {
+            return new Vector2(
+                Mathf.Clamp(aim.x, MinimumAimX, MaximumAimX),
+                Mathf.Clamp(aim.y, MinimumAimY, MaximumAimY));
         }
 
         private void UpdateAimReticle()
@@ -259,9 +276,7 @@ namespace PlasticBallLab.PitchLab
         {
             SelectPitch(kind);
             RefreshCurrentDefinition();
-            aimOffset = new Vector2(
-                Mathf.Clamp(computerAim.x, -1.25f, 1.25f),
-                Mathf.Clamp(computerAim.y, -0.65f, 1.1f));
+            aimOffset = ClampAim(computerAim);
             power = Mathf.Clamp(computerPower, 0.65f, 1.15f);
             UpdateAimReticle();
             ThrowPitch();

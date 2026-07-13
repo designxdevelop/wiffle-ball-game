@@ -167,7 +167,8 @@ namespace PlasticBallLab.BattingLab
                         currentBatBase,
                         currentBatTip,
                         BallRadius + BatRadius + CurrentContactAssist(),
-                        out SweptContact contact))
+                        out SweptContact contact,
+                        CurrentPitchDepthScale()))
                 {
                     ResolveContact(body, contact);
                 }
@@ -313,6 +314,38 @@ namespace PlasticBallLab.BattingLab
             if (!swinging) UpdateBatPose();
         }
 
+        public void SetBatterVisible(bool visible)
+        {
+            batterRig?.SetVisible(visible);
+            if (batVisual != null) batVisual.gameObject.SetActive(visible);
+        }
+
+        public void SecureTrackedBattedBall()
+        {
+            if (trackedBall == null || !contacted) return;
+
+            Rigidbody body = trackedBall.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.isKinematic = true;
+            }
+
+            TrailRenderer trail = trackedBall.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.Clear();
+                trail.enabled = false;
+            }
+
+            foreach (Renderer ballRenderer in trackedBall.GetComponentsInChildren<Renderer>())
+                ballRenderer.enabled = false;
+
+            if (cameraController == null) cameraController = FindAnyObjectByType<BattingLabCameraController>();
+            cameraController?.CancelHitFollow();
+        }
+
         private void HandleBatAimInput()
         {
             Vector2 input = new Vector2(
@@ -442,14 +475,15 @@ namespace PlasticBallLab.BattingLab
                 contact.BatSegmentTime,
                 swingProgress,
                 CurrentExitSpeedMultiplier(),
-                currentSwingType == SwingType.Bunt ? -10f : currentSwingType == SwingType.Power ? 2.5f : 0f);
+                currentSwingType == SwingType.Bunt ? -10f : currentSwingType == SwingType.Power ? 2.5f : 0f,
+                leftHanded ? -1f : 1f);
             hasResult = true;
             timingFeedback = FormatTiming(lastResult.Timing);
             contactFeedback = FormatQuality(lastResult.Quality);
 
             body.position = contact.BallCenter;
             body.linearVelocity = lastResult.ExitVelocity;
-            body.angularVelocity = Vector3.Cross(Vector3.up, lastResult.ExitVelocity.normalized) * 75f;
+            body.angularVelocity = lastResult.AngularVelocity;
             AerodynamicBall aerodynamicBall = body.GetComponent<AerodynamicBall>();
             if (aerodynamicBall != null) aerodynamicBall.ConfigureForBattedBall();
 
@@ -636,11 +670,29 @@ namespace PlasticBallLab.BattingLab
 
         private float CurrentContactAssist()
         {
+            return ContactAssistFor(currentSwingType);
+        }
+
+        public static float ContactAssistFor(SwingType swingType)
+        {
+            switch (swingType)
+            {
+                // Swept collision remains deterministic, but the playable
+                // volume needs to match the readable target marker and the
+                // command variance of a three-inning game, not lab precision.
+                case SwingType.Power: return 0.145f;
+                case SwingType.Bunt: return 0.105f;
+                default: return 0.125f;
+            }
+        }
+
+        private float CurrentPitchDepthScale()
+        {
             switch (currentSwingType)
             {
-                case SwingType.Power: return 0.11f;
-                case SwingType.Bunt: return 0.065f;
-                default: return 0.048f;
+                case SwingType.Power: return 0.3f;
+                case SwingType.Bunt: return 0.24f;
+                default: return 0.27f;
             }
         }
 

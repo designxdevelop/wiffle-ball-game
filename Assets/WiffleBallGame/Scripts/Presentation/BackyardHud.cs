@@ -18,6 +18,8 @@ namespace PlasticBallLab.Presentation
         private static GUIStyle mutedStyle;
         private static GUIStyle metricStyle;
         private static GUIStyle buttonStyle;
+        private static GUIStyle resultTitleStyle;
+        private static GUIStyle detailStyle;
 
         public static Color Accent => Gold;
 
@@ -34,6 +36,16 @@ namespace PlasticBallLab.Presentation
         public static void Label(Rect rect, string text) => GUI.Label(rect, text, labelStyle);
         public static void MutedLabel(Rect rect, string text) => GUI.Label(rect, text, mutedStyle);
         public static void Metric(Rect rect, string text) => GUI.Label(rect, text, metricStyle);
+
+        public static void ResultPanel(Rect rect, string title, string detail)
+        {
+            EnsureStyles();
+            GUI.DrawTexture(new Rect(rect.x + 5f, rect.y + 7f, rect.width, rect.height), shadowTexture);
+            GUI.DrawTexture(rect, panelTexture);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 7f, rect.height), goldTexture);
+            GUI.Label(new Rect(rect.x + 24f, rect.y + 14f, rect.width - 48f, 38f), title, resultTitleStyle);
+            GUI.Label(new Rect(rect.x + 24f, rect.y + 55f, rect.width - 48f, rect.height - 64f), detail, detailStyle);
+        }
 
         public static bool Button(Rect rect, string text, bool active, bool enabled = true)
         {
@@ -67,41 +79,53 @@ namespace PlasticBallLab.Presentation
 
             titleStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 27,
+                fontSize = 32,
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = Ink }
             };
             eyebrowStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 13,
+                fontSize = 15,
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = Gold }
             };
             labelStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 18,
+                fontSize = 22,
                 normal = { textColor = Ink }
             };
             mutedStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 15,
+                fontSize = 18,
                 normal = { textColor = Muted }
             };
             metricStyle = new GUIStyle(GUI.skin.label)
             {
-                fontSize = 22,
+                fontSize = 27,
                 fontStyle = FontStyle.Bold,
                 normal = { textColor = Gold }
             };
             buttonStyle = new GUIStyle(GUI.skin.button)
             {
-                fontSize = 15,
+                fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter,
                 normal = { background = null, textColor = Ink },
                 hover = { background = null, textColor = Color.white },
                 active = { background = null, textColor = Color.white },
                 focused = { background = null, textColor = Ink }
+            };
+            resultTitleStyle = new GUIStyle(titleStyle)
+            {
+                fontSize = 34,
+                alignment = TextAnchor.UpperLeft
+            };
+            detailStyle = new GUIStyle(labelStyle)
+            {
+                fontSize = 21,
+                wordWrap = true,
+                clipping = TextClipping.Clip,
+                normal = { textColor = Muted }
             };
         }
 

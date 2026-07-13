@@ -18,7 +18,7 @@ Flight and contact begin from coherent physical rules, then use controlled exagg
 
 ### Every yard has rules
 
-Fields are characters. A tree can turn a fly ball into a live ricochet. A pool can be an automatic double. A short porch can favor one handedness. These differences should change roster and pitching decisions.
+Fields are characters. A tree can turn a fly ball into a live ricochet. The right-field cove can produce a splash homer on direct wall clearance or a house-rule double after a fair bounce hops the wall. A short porch can favor one handedness. These differences should change roster and pitching decisions.
 
 ### Neighborhood legends
 
@@ -29,6 +29,8 @@ Players should be recognizable through silhouette, animation, voice, strengths, 
 A quick game should fit comfortably into 10–20 minutes. Seasons, drafts, statistics, grudges, and player growth provide the long arc.
 
 The initial quick-game format is three innings with three outs per side. Ties continue into extras, and the home side can end the game with a walk-off. A compact four-person defense—pitcher plus three fielders—keeps the yard readable and wiffle-ball-specific instead of imitating a nine-player professional field.
+
+Automatic play should still look like a play. A fair ball creates a visible chain of reactions—fielder break, catch or pickup, throw when required, and runners moving between the actual bags—before the scorebug declares the result. The first playable automates those decisions, but it does not skip their physical story.
 
 ## Tone and presentation
 

@@ -1,3 +1,4 @@
+using System.Collections;
 using PlasticBallLab.Presentation;
 using UnityEngine;
 
@@ -10,6 +11,7 @@ namespace PlasticBallLab.GameRules
         private Vector3 target;
         private bool running;
         private float runAge;
+        private float moveSpeed = 5.8f;
 
         public void Initialize(string displayName, Vector3 homePosition)
         {
@@ -28,13 +30,29 @@ namespace PlasticBallLab.GameRules
             target = home;
         }
 
-        public void BreakToward(Vector3 landingPoint)
+        public void BreakToward(Vector3 landingPoint, float arrivalTime)
         {
-            Vector3 fromHome = landingPoint - home;
-            target = home + Vector3.ClampMagnitude(fromHome, 9.5f);
+            target = landingPoint;
             target.y = home.y;
+            moveSpeed = Vector3.Distance(transform.position, target) / Mathf.Max(0.18f, arrivalTime);
             running = true;
             runAge = 0f;
+        }
+
+        public void SecureBall(bool airCatch)
+        {
+            running = false;
+            if (model != null)
+                model.localPosition = Vector3.up * (airCatch ? 0.12f : -0.04f);
+        }
+
+        public void FaceThrow(Vector3 destination)
+        {
+            Vector3 direction = destination - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.001f)
+                transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            if (model != null) model.localPosition = Vector3.up * 0.06f;
         }
 
         public void ReturnHome()
@@ -58,13 +76,90 @@ namespace PlasticBallLab.GameRules
             }
 
             Vector3 direction = delta.normalized;
-            transform.position = Vector3.MoveTowards(transform.position, target, 5.8f * Time.deltaTime);
+            transform.position = Vector3.MoveTowards(transform.position, target, moveSpeed * Time.deltaTime);
             transform.rotation = Quaternion.Slerp(
                 transform.rotation,
                 Quaternion.LookRotation(direction, Vector3.up),
                 1f - Mathf.Exp(-10f * Time.deltaTime));
             if (model != null)
                 model.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(runAge * 10f)) * 0.055f);
+        }
+    }
+
+    public sealed class AutomaticRunnerVisual : MonoBehaviour
+    {
+        private Transform model;
+        private Coroutine runRoutine;
+
+        public void Initialize(string displayName)
+        {
+            name = displayName;
+            model = PrototypePlayerVisual.CreateRunnerModel($"{displayName} Model");
+            model.SetParent(transform, false);
+            model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        }
+
+        public void Place(Vector3 position, bool visible)
+        {
+            if (runRoutine != null)
+            {
+                StopCoroutine(runRoutine);
+                runRoutine = null;
+            }
+            transform.position = position;
+            gameObject.SetActive(visible);
+            if (model != null) model.localPosition = Vector3.zero;
+        }
+
+        public float RunPath(float duration, params Vector3[] points)
+        {
+            gameObject.SetActive(true);
+            if (runRoutine != null) StopCoroutine(runRoutine);
+            runRoutine = StartCoroutine(FollowPath(Mathf.Max(0.2f, duration), points));
+            return duration;
+        }
+
+        private IEnumerator FollowPath(float duration, Vector3[] points)
+        {
+            if (points == null || points.Length == 0) yield break;
+            Vector3 start = transform.position;
+            float totalDistance = 0f;
+            Vector3 previous = start;
+            for (int index = 0; index < points.Length; index++)
+            {
+                totalDistance += Vector3.Distance(previous, points[index]);
+                previous = points[index];
+            }
+
+            float travelled = 0f;
+            previous = start;
+            for (int index = 0; index < points.Length; index++)
+            {
+                Vector3 destination = points[index];
+                float segmentDistance = Vector3.Distance(previous, destination);
+                float segmentDuration = duration * segmentDistance / Mathf.Max(0.01f, totalDistance);
+                float elapsed = 0f;
+                while (elapsed < segmentDuration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float progress = Mathf.Clamp01(elapsed / segmentDuration);
+                    Vector3 next = Vector3.Lerp(previous, destination, progress);
+                    Vector3 direction = next - transform.position;
+                    direction.y = 0f;
+                    if (direction.sqrMagnitude > 0.0001f)
+                        transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+                    transform.position = next;
+                    travelled += Time.unscaledDeltaTime;
+                    if (model != null)
+                        model.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(travelled * 11f)) * 0.055f);
+                    yield return null;
+                }
+                transform.position = destination;
+                previous = destination;
+            }
+
+            if (model != null) model.localPosition = Vector3.zero;
+            runRoutine = null;
         }
     }
 }

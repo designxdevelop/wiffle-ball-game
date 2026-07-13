@@ -13,8 +13,25 @@ namespace PlasticBallLab.Physics
         private Vector3 lastAerodynamicForce;
         private Vector3 turbulencePhase;
         private Vector3 turbulenceFrequency;
+        private bool usesBattedBallModel;
 
         public Vector3 LastAerodynamicForce => lastAerodynamicForce;
+        public static AerodynamicsConfig BattedBallConfig
+        {
+            get
+            {
+                AerodynamicsConfig config = AerodynamicsConfig.PrototypeDefault;
+                config.DragCoefficient = 0.27f;
+                config.MagnusCoefficient = 0.2f;
+                config.MaximumLiftCoefficient = 0.12f;
+                config.PerforationCoefficient = 0f;
+                config.TurbulenceCoefficient = 0f;
+                config.OrientationDragVariation = 0f;
+                config.WakeCoefficient = 0f;
+                config.WakeDirection = Vector3.zero;
+                return config;
+            }
+        }
 
         private void Awake()
         {
@@ -38,16 +55,16 @@ namespace PlasticBallLab.Physics
         {
             windField = field;
             aerodynamics = config;
+            usesBattedBallModel = false;
         }
 
         public void ConfigureForBattedBall()
         {
-            aerodynamics.DragCoefficient = Mathf.Min(aerodynamics.DragCoefficient, 0.27f);
-            aerodynamics.MagnusCoefficient = Mathf.Min(aerodynamics.MagnusCoefficient, 0.2f);
-            aerodynamics.MaximumLiftCoefficient = Mathf.Min(aerodynamics.MaximumLiftCoefficient, 0.12f);
-            aerodynamics.PerforationCoefficient = Mathf.Min(aerodynamics.PerforationCoefficient, 0.006f);
-            aerodynamics.TurbulenceCoefficient = Mathf.Min(aerodynamics.TurbulenceCoefficient, 0.004f);
-            aerodynamics.WakeCoefficient = 0f;
+            // Once contact occurs, every pitch family enters the same batted-
+            // ball flight model. This prevents the incoming pitch preset and a
+            // random turbulence phase from changing identical human contact.
+            aerodynamics = BattedBallConfig;
+            usesBattedBallModel = true;
         }
 
         private void FixedUpdate()
@@ -58,11 +75,15 @@ namespace PlasticBallLab.Physics
                 return;
             }
 
-            Vector3 wind = windField != null
-                ? windField.Sample(transform.position, Time.fixedTime)
-                : Vector3.zero;
+            Vector3 wind = windField == null
+                ? Vector3.zero
+                : usesBattedBallModel
+                    ? windField.SteadyWind
+                    : windField.Sample(transform.position, Time.fixedTime);
 
-            Vector3 turbulence = SampleTurbulence(transform.position, Time.fixedTime);
+            Vector3 turbulence = usesBattedBallModel
+                ? Vector3.zero
+                : SampleTurbulence(transform.position, Time.fixedTime);
             lastAerodynamicForce = AerodynamicsModel.CalculateForce(
                 body.linearVelocity,
                 body.angularVelocity,

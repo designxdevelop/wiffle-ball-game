@@ -39,9 +39,9 @@ Current status: the technical loop and a cohesive visual-readability pass are im
 - Add pause, restart, settings, and onboarding
 - Produce Windows and macOS builds
 
-Current implementation: the runtime now plays a three-inning visitors-versus-home quick game with authoritative counts, walks, strikeouts, runs, runners, side changes, extras, and walk-offs. Fair balls resolve deterministically through readable automatic zones. The pitcher and three modeled fielders form a compact wiffle-ball defense; the responsible fielder visibly breaks toward the projected landing area. The normal HUD is game-first, while the former lab panels are available with `F2`.
+Current implementation: the runtime now plays a three-inning visitors-versus-home quick game with authoritative counts, walks, strikeouts, runs, runners, side changes, extras, and walk-offs. Fair balls resolve deterministically through readable automatic plays: the responsible member of the four-person defense breaks to an intercept, secures an air catch or ground pickup, and makes a visible throw when required; the live batted ball and trail are retired at that secure beat. Dynamic runners traverse the true camera-relative diamond geometry from the authoritative hit result—first/right field and third/left field now share one explicit coordinate convention—and a force out is awarded only when the secured-ball throw beats the forced runner. Batted-ball prediction now integrates the same drag, Magnus, continuous contact-derived spin, steady wind, surface bounce, and fence planes as live flight; direct wall clearance is a home run, while the enlarged right-field cove awards a double only after a fair-territory bounce hops the wall. Three kayakers scramble toward any resolved cove splash. Turf, dirt, and cedar provide different bounce/friction behavior. The widened foul lines now contain the left/right defenders and meet the backyard wall corners. The normal HUD is game-first, while the former lab panels remain available with `F2`.
 
-Remaining exit work: tune modeled fielder movement and automatic outcome thresholds from standalone play, add final settings/audio treatment, validate a representative Windows build, and have outside players complete games without developer guidance.
+Remaining exit work: continue tuning automatic play pace and outcome thresholds with outside players, add final settings/audio treatment, validate a representative Windows build, and have outside players complete games without developer guidance.
 
 Exit: an outside player completes a three-inning game without developer guidance.
 
@@ -77,7 +77,7 @@ Online multiplayer is an evidence-gated expansion, not a launch promise.
 
 ## Immediate backlog
 
-1. Run complete three-inning sessions from the macOS standalone build and tune game length, automatic field zones, and fielder break speed.
+1. Run complete three-inning sessions from the macOS standalone build and tune game length, automatic intercept/throw pace, and runner readability.
 2. Test onboarding and normal-play HUD comprehension with outside players; keep lab telemetry off by default.
 3. Tune delivery cadence, CPU command variance, swing windows, contact assistance, and trajectory readability from those sessions.
 4. Capture golden trajectories for the five quick-select pitches as regression fixtures.

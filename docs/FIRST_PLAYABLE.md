@@ -34,7 +34,9 @@ The first playable is complete when a tester willingly spends 15 minutes alterna
 
 ### Fielding boundary
 
-For the first playable, batted-ball outcomes use landing zones and automatic resolution. The defense is intentionally wiffle-ball-sized: the pitcher plus three fielders. The responsible modeled fielder moves toward the projected landing area. Air outs require a catch; grounded-ball outs require a deterministic race in which intercept, pickup/transfer, and throw time beats the forced runner to first or second. Pickup, throws, catches, and baserunning are not yet directly controlled. Fully controllable fielders belong to the next milestone.
+For the first playable, batted-ball outcomes use landing zones and automatic resolution. The defense is intentionally wiffle-ball-sized: the pitcher plus three fielders. The responsible modeled fielder visibly breaks to the deterministic intercept, secures an air catch or ground pickup, and makes a readable throw toward the correct force or return base. Batter-runners and occupied runners move along the actual diamond before the result is applied. Air outs require a completed catch; grounded-ball outs require a deterministic race in which intercept, pickup/transfer, and throw time beats the forced runner to first or second. Pickup, throws, catches, and baserunning are not yet directly controlled. Fully controllable fielders belong to the next milestone.
+
+The enlarged pool is a right-field cove homage with visible kayakers. A fair ball clearing the wall on the fly is a home run whether it lands in the cove or elsewhere. The cove-specific double applies only when the ball first bounces in fair territory, then hops over the wall and splashes down. Kayaker movement consumes that resolved splash point and does not decide the rule.
 
 ## Explicitly excluded
 
@@ -64,6 +66,8 @@ For the first playable, batted-ball outcomes use landing zones and automatic res
 - Early and late swings produce meaningfully different horizontal directions.
 - Bat angle produces meaningfully different launch angles.
 - Solid contact has unmistakable visual, audio, and controller feedback.
+- Small timing/contact changes produce bounded continuous launch, spray, speed, and spin changes rather than jumping between canned trajectories.
+- A home run is announced only when the shared aerodynamic trajectory clears the actual fence plane above the wall.
 
 ### Usability
 
@@ -77,6 +81,6 @@ At least five outside testers complete a session. Continue only if most report t
 
 ## Current implementation slice
 
-The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, pitch aiming and power, swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, automatic runner/field resolution, a four-person modeled defense, extras/walk-offs, a compact scorebug, contextual onboarding, pause/restart, and optional lab telemetry.
+The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, full-zone/off-edge pitch aiming and power, forgiving deterministic swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, visible automatic catch/pickup/throw sequences, dynamic basepath runners, a four-person modeled defense inside widened fair territory, extras/walk-offs, a readable scorebug and half-inning flow, contextual onboarding, pause/restart, and optional lab telemetry.
 
 The next work is standalone feel validation, automatic-fielding tuning, settings/audio completion, and outside-player usability. Controllable fielding and baserunning, teams/rosters, seasons, and multiplayer remain deferred to later milestones.

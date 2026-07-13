@@ -42,7 +42,9 @@ namespace PlasticBallLab.BattingLab
             Vector3 exitVelocity,
             float launchAngle,
             float exitVelocityMph,
-            bool excellent)
+            bool excellent,
+            Vector3 contactPoint = default,
+            Vector3 angularVelocity = default)
         {
             Timing = timing;
             Quality = quality;
@@ -50,6 +52,10 @@ namespace PlasticBallLab.BattingLab
             LaunchAngle = launchAngle;
             ExitVelocityMph = exitVelocityMph;
             Excellent = excellent;
+            ContactPoint = contactPoint;
+            AngularVelocity = angularVelocity.sqrMagnitude > 0.001f
+                ? angularVelocity
+                : Vector3.Cross(exitVelocity.normalized, Vector3.up) * 75f;
         }
 
         public SwingTiming Timing { get; }
@@ -58,6 +64,8 @@ namespace PlasticBallLab.BattingLab
         public float LaunchAngle { get; }
         public float ExitVelocityMph { get; }
         public bool Excellent { get; }
+        public Vector3 ContactPoint { get; }
+        public Vector3 AngularVelocity { get; }
     }
 
     public static class BattingContactSolver
@@ -73,7 +81,8 @@ namespace PlasticBallLab.BattingLab
             Vector3 currentBatBase,
             Vector3 currentBatTip,
             float combinedRadius,
-            out SweptContact contact)
+            out SweptContact contact,
+            float pitchDepthScale = 1f)
         {
             float previousTime = 0f;
             if (DistanceAtTime(
@@ -84,6 +93,7 @@ namespace PlasticBallLab.BattingLab
                     previousBatTip,
                     currentBatBase,
                     currentBatTip,
+                    pitchDepthScale,
                     out Vector3 initialBall,
                     out Vector3 initialBat,
                     out float initialBatTime) <= combinedRadius)
@@ -103,6 +113,7 @@ namespace PlasticBallLab.BattingLab
                     previousBatTip,
                     currentBatBase,
                     currentBatTip,
+                    pitchDepthScale,
                     out _,
                     out _,
                     out _);
@@ -122,6 +133,7 @@ namespace PlasticBallLab.BattingLab
                             previousBatTip,
                             currentBatBase,
                             currentBatTip,
+                            pitchDepthScale,
                             out _,
                             out _,
                             out _);
@@ -137,6 +149,7 @@ namespace PlasticBallLab.BattingLab
                         previousBatTip,
                         currentBatBase,
                         currentBatTip,
+                        pitchDepthScale,
                         out Vector3 ballCenter,
                         out Vector3 batPoint,
                         out float batTime);
@@ -159,23 +172,37 @@ namespace PlasticBallLab.BattingLab
             float batSegmentTime,
             float swingProgress,
             float exitSpeedMultiplier = 1f,
-            float launchAngleBias = 0f)
+            float launchAngleBias = 0f,
+            float batterHandedness = 1f)
         {
             float timingError = swingProgress - 0.56f;
-            SwingTiming timing = timingError > 0.11f
+            SwingTiming timing = timingError > 0.2f
                 ? SwingTiming.Early
-                : timingError < -0.11f
+                : timingError < -0.2f
                     ? SwingTiming.Late
                     : SwingTiming.Perfect;
 
             float verticalOffset = ballCenter.y - batPoint.y;
             float sweetSpot = 1f - Mathf.Clamp01(Mathf.Abs(batSegmentTime - 0.72f) / 0.72f);
-            float launchAngle = Mathf.Clamp(13f + verticalOffset * 430f + launchAngleBias, -18f, 58f);
-            float sprayAngle = Mathf.Clamp(timingError * -105f, -48f, 48f);
+            float launchAngle = Mathf.Clamp(
+                12f
+                + verticalOffset * 260f
+                + batVelocity.y * 0.45f
+                - incomingVelocity.y * 0.16f
+                + launchAngleBias,
+                -16f,
+                54f);
+            float sprayAngle = Mathf.Clamp(
+                timingError * -82f * Mathf.Sign(batterHandedness)
+                - incomingVelocity.x * 1.1f
+                + batVelocity.z * 0.65f
+                + (batSegmentTime - 0.72f) * 11f * Mathf.Sign(batterHandedness),
+                -46f,
+                46f);
 
-            bool foul = Mathf.Abs(timingError) > 0.32f
+            bool foul = Mathf.Abs(timingError) > 0.42f
                 || sweetSpot < 0.16f
-                || Mathf.Abs(sprayAngle) > 40f;
+                || Mathf.Abs(sprayAngle) > 39f;
             ContactQuality quality;
             if (foul) quality = ContactQuality.Foul;
             else if (launchAngle < 5f) quality = ContactQuality.Topped;
@@ -187,7 +214,8 @@ namespace PlasticBallLab.BattingLab
             float rawExitSpeed = incomingVelocity.magnitude * 0.34f + batSpeed * 0.92f + 6f;
             float qualityMultiplier = Mathf.Lerp(0.62f, 1.08f, sweetSpot);
             if (foul) qualityMultiplier *= 0.68f;
-            if (quality == ContactQuality.Topped || quality == ContactQuality.Under) qualityMultiplier *= 0.82f;
+            float launchPenalty = Mathf.InverseLerp(0f, 38f, Mathf.Abs(launchAngle - 18f));
+            qualityMultiplier *= Mathf.Lerp(1f, 0.8f, launchPenalty);
             float exitSpeed = Mathf.Clamp(rawExitSpeed * qualityMultiplier * exitSpeedMultiplier, 5f, 50f);
 
             Quaternion spray = Quaternion.AngleAxis(sprayAngle, Vector3.up);
@@ -199,6 +227,7 @@ namespace PlasticBallLab.BattingLab
             bool excellent = timing == SwingTiming.Perfect
                 && (quality == ContactQuality.LineDrive || quality == ContactQuality.DeepFly)
                 && exitVelocityMph >= 55f;
+            Vector3 angularVelocity = DefaultBattedSpin(exitVelocity, launchAngle, sprayAngle);
 
             return new BattingContactResult(
                 timing,
@@ -206,7 +235,21 @@ namespace PlasticBallLab.BattingLab
                 exitVelocity,
                 launchAngle,
                 exitVelocityMph,
-                excellent);
+                excellent,
+                ballCenter,
+                angularVelocity);
+        }
+
+        private static Vector3 DefaultBattedSpin(Vector3 exitVelocity, float launchAngle, float sprayAngle)
+        {
+            if (exitVelocity.sqrMagnitude < 0.001f) return Vector3.zero;
+            Vector3 direction = exitVelocity.normalized;
+            Vector3 backspinAxis = Vector3.Cross(direction, Vector3.up).normalized;
+            float backspinMagnitude = launchAngle < 5f
+                ? Mathf.Lerp(-52f, -28f, Mathf.InverseLerp(-18f, 5f, launchAngle))
+                : Mathf.Lerp(48f, 108f, Mathf.InverseLerp(5f, 48f, launchAngle));
+            float sideSpin = sprayAngle * 0.55f;
+            return backspinAxis * backspinMagnitude + Vector3.up * sideSpin;
         }
 
         private static float DistanceAtTime(
@@ -217,6 +260,7 @@ namespace PlasticBallLab.BattingLab
             Vector3 previousBatTip,
             Vector3 currentBatBase,
             Vector3 currentBatTip,
+            float pitchDepthScale,
             out Vector3 ballCenter,
             out Vector3 batPoint,
             out float batTime)
@@ -230,7 +274,9 @@ namespace PlasticBallLab.BattingLab
                 ? Mathf.Clamp01(Vector3.Dot(ballCenter - batBase, bat) / denominator)
                 : 0f;
             batPoint = batBase + bat * batTime;
-            return Vector3.Distance(ballCenter, batPoint);
+            Vector3 separation = ballCenter - batPoint;
+            separation.z *= Mathf.Clamp(pitchDepthScale, 0.05f, 1f);
+            return separation.magnitude;
         }
     }
 }
