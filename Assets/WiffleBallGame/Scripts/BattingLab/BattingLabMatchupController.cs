@@ -35,6 +35,10 @@ namespace PlasticBallLab.BattingLab
         private bool computerWillSwing;
         private float computerSwingCountdown;
         private string computerStatus = "SETTING UP";
+        private bool gameControlsRoles;
+
+        public bool InputBlocked { get; set; }
+        public bool PlayerIsBatting => controlledSide == ControlledSide.Batter;
 
         public void Initialize(
             PitchLabController pitchController,
@@ -57,14 +61,14 @@ namespace PlasticBallLab.BattingLab
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Tab))
+            if (!InputBlocked && !gameControlsRoles && Input.GetKeyDown(KeyCode.Tab))
             {
                 SetControlledSide(controlledSide == ControlledSide.Batter
                     ? ControlledSide.Pitcher
                     : ControlledSide.Batter);
             }
 
-            if (controlledSide == ControlledSide.Pitcher && computerSwingArmed)
+            if (!InputBlocked && controlledSide == ControlledSide.Pitcher && computerSwingArmed)
             {
                 TryComputerSwing();
             }
@@ -85,6 +89,12 @@ namespace PlasticBallLab.BattingLab
             else cameras.ShowPitcherView();
 
             battingLab.ResetAtBat();
+        }
+
+        public void SetGameRole(bool playerBats)
+        {
+            gameControlsRoles = true;
+            SetControlledSide(playerBats ? ControlledSide.Batter : ControlledSide.Pitcher);
         }
 
         private void OnPitchThrown(GameObject ball)
@@ -170,6 +180,7 @@ namespace PlasticBallLab.BattingLab
         private IEnumerator ComputerPitchAfterSet()
         {
             yield return new WaitForSecondsRealtime(0.85f);
+            while (InputBlocked) yield return null;
             PitchKind pitch = ComputerPitchMix[Random.Range(0, ComputerPitchMix.Length)];
             bool intendsStrike = Random.value < 0.68f;
             Vector2 intendedAim = intendsStrike
@@ -200,14 +211,15 @@ namespace PlasticBallLab.BattingLab
 
         private void OnGUI()
         {
+            if (gameControlsRoles) return;
             float panelX = Screen.width * 0.5f - 215f;
             Rect panel = new Rect(panelX, 22f, 430f, 130f);
-            BackyardHud.Panel(panel, "Choose your role  ·  Tab switches", controlledSide == ControlledSide.Batter ? "YOU ARE BATTING" : "YOU ARE PITCHING");
+            BackyardHud.Panel(panel, gameControlsRoles ? "One-inning matchup" : "Choose your role  ·  Tab switches", controlledSide == ControlledSide.Batter ? "YOU ARE BATTING" : "YOU ARE PITCHING");
 
             bool batting = controlledSide == ControlledSide.Batter;
-            if (BackyardHud.Button(new Rect(panelX + 22f, 78f, 184f, 32f), "BATTER", batting, !batting))
+            if (!gameControlsRoles && BackyardHud.Button(new Rect(panelX + 22f, 78f, 184f, 32f), "BATTER", batting, !batting))
                 SetControlledSide(ControlledSide.Batter);
-            if (BackyardHud.Button(new Rect(panelX + 224f, 78f, 184f, 32f), "PITCHER", !batting, batting))
+            if (!gameControlsRoles && BackyardHud.Button(new Rect(panelX + 224f, 78f, 184f, 32f), "PITCHER", !batting, batting))
                 SetControlledSide(ControlledSide.Pitcher);
 
             if (controlledSide == ControlledSide.Pitcher)

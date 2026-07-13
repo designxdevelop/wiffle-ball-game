@@ -400,5 +400,15 @@ namespace PlasticBallLab.Presentation
             rig.Build();
             return rig;
         }
+
+        public static Transform CreateFielderModel(string name)
+        {
+            return BlenderPlayerModel.Instantiate("Models/BackyardPitcher", name);
+        }
+
+        public static Transform CreateRunnerModel(string name)
+        {
+            return BlenderPlayerModel.Instantiate("Models/BackyardBatter", name);
+        }
     }
 }

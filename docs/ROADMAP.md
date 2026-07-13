@@ -32,14 +32,18 @@ Exit: testers choose to continue batting without progression rewards.
 
 Current status: the technical loop and a cohesive visual-readability pass are implemented. Swept contact, swing types, aiming, role-based CPU play, camera feedback, synchronized delivery, persistent targeting, skinned original player models, an original Blender scenery kit, procedural ground/sky treatment, and contact telemetry are in place. Human feel-tuning and repeated outside playtests are still required before this milestone exits.
 
-## Milestone 3 — One inning (weeks 9–12)
+## Milestone 3 — Quick game rules (weeks 9–12)
 
 - Add counts, outs, scoring, pitcher AI, and turn transitions
 - Resolve batted balls through simple field zones
 - Add pause, restart, settings, and onboarding
 - Produce Windows and macOS builds
 
-Exit: an outside player completes an inning without developer guidance.
+Current implementation: the runtime now plays a three-inning visitors-versus-home quick game with authoritative counts, walks, strikeouts, runs, runners, side changes, extras, and walk-offs. Fair balls resolve deterministically through readable automatic zones. The pitcher and three modeled fielders form a compact wiffle-ball defense; the responsible fielder visibly breaks toward the projected landing area. The normal HUD is game-first, while the former lab panels are available with `F2`.
+
+Remaining exit work: tune modeled fielder movement and automatic outcome thresholds from standalone play, add final settings/audio treatment, validate a representative Windows build, and have outside players complete games without developer guidance.
+
+Exit: an outside player completes a three-inning game without developer guidance.
 
 ## Milestone 4 — Vertical slice (months 4–9)
 
@@ -73,9 +77,10 @@ Online multiplayer is an evidence-gated expansion, not a launch promise.
 
 ## Immediate backlog
 
-1. Run repeated human sessions from the macOS standalone build and record timing/aim misses.
-2. Tune delivery cadence, CPU command variance, swing windows, contact assistance, and trajectory readability from those sessions.
-3. Capture golden trajectories for the five quick-select pitches as regression fixtures.
-4. Add sound assets through the existing sound-ready pitch, swing, and contact hooks.
-5. Validate frame pacing and presentation on a representative Windows build.
-6. Keep innings, scoring, teams, and controllable fielding deferred until the Batting Lab playtest gate is cleared.
+1. Run complete three-inning sessions from the macOS standalone build and tune game length, automatic field zones, and fielder break speed.
+2. Test onboarding and normal-play HUD comprehension with outside players; keep lab telemetry off by default.
+3. Tune delivery cadence, CPU command variance, swing windows, contact assistance, and trajectory readability from those sessions.
+4. Capture golden trajectories for the five quick-select pitches as regression fixtures.
+5. Add sound assets through the existing sound-ready pitch, swing, contact, out, run, and side-change hooks.
+6. Validate frame pacing and presentation on a representative Windows build.
+7. Keep controllable fielding/baserunning, teams/rosters, seasons, and multiplayer in their later milestones.

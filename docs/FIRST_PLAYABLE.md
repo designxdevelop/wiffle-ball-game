@@ -26,7 +26,7 @@ The first playable is complete when a tester willingly spends 15 minutes alterna
 ### Game shell
 
 - One backyard test field
-- One inning with three outs
+- Three-inning quick game with three outs per side, extras, and walk-offs
 - One placeholder pitcher and batter
 - Basic score, count, and result presentation
 - Controller and keyboard support
@@ -34,7 +34,7 @@ The first playable is complete when a tester willingly spends 15 minutes alterna
 
 ### Fielding boundary
 
-For the first playable, batted-ball outcomes may use landing zones and automatic resolution. Fully controllable fielders belong to the next milestone. This keeps the first proof centered on pitching and batting.
+For the first playable, batted-ball outcomes use landing zones and automatic resolution. The defense is intentionally wiffle-ball-sized: the pitcher plus three fielders. The responsible modeled fielder moves toward the projected landing area. Air outs require a catch; grounded-ball outs require a deterministic race in which intercept, pickup/transfer, and throw time beats the forced runner to first or second. Pickup, throws, catches, and baserunning are not yet directly controlled. Fully controllable fielders belong to the next milestone.
 
 ## Explicitly excluded
 
@@ -77,6 +77,6 @@ At least five outside testers complete a session. Continue only if most report t
 
 ## Current implementation slice
 
-The repository now combines the Pitch and Batting Labs. The implemented slice includes role-based human/CPU play, pitch aiming and power, swept bat contact, contact/power/bunt swings, left/right stance, timing/contact telemetry, exit velocity, launch angle, synchronized pitcher delivery, persistent batter-side pitch targeting, and a presentation/readability pass built from original procedural and Blender-generated player/scenery assets.
+The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, pitch aiming and power, swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, automatic runner/field resolution, a four-person modeled defense, extras/walk-offs, a compact scorebug, contextual onboarding, pause/restart, and optional lab telemetry.
 
-The next work remains feel validation and tuning inside this lab. Innings, scoring, controllable fielding, teams, and stadium-scale polish remain deferred to later milestones.
+The next work is standalone feel validation, automatic-fielding tuning, settings/audio completion, and outside-player usability. Controllable fielding and baserunning, teams/rosters, seasons, and multiplayer remain deferred to later milestones.

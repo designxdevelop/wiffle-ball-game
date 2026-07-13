@@ -102,6 +102,19 @@ Long-lived content should eventually use ScriptableObjects:
 
 Prototype tuning values currently live on components so they can be edited rapidly. Promote them to assets after the underlying categories stabilize.
 
+## Game rules and automatic fielding
+
+- `BackyardGameRules` owns the authoritative score, inning/half, count, outs, bases, plate appearances, extras, and game-over state. It is presentation-free and covered by edit-mode tests.
+- Pitch crossing produces an explicit called-ball/called-strike or swinging-strike input. Contact remains deterministic for the human player and feeds a separate automatic field resolver.
+- `AutomaticFieldResolver` consumes visible contact telemetry—exit vector, speed, launch angle, and contact quality—and deterministically maps it to fair/foul, field zone, out, hit, wall, or pool-rule results. Air outs require a catch classification. A grounded ball becomes an out only when modeled intercept, pickup/transfer, throw-flight, and runner-arrival times show the ball winning a force at first or second. It does not add hidden RNG to human contact.
+- CPU pitch choice, command error, takes, chase decisions, aim, and swing timing retain bounded variation. Those decisions still enter the same pitch, contact, and rules boundaries as human commands.
+- The current four-person defense uses the existing modeled pitcher plus left, center-rover, and right fielders. A responsible fielder moves toward the projected landing area while authority remains in the automatic resolver.
+- Runners and fielders are presentation consumers of authoritative state. Controllable fielding and baserunning can later replace the automatic resolver by submitting the same `PlayOutcome` boundary without changing count, score, or inning logic.
+
+## Presentation modes
+
+Normal play shows a compact scorebug, contextual input strip, transient play result, onboarding, pause, and final score. The original pitch/contact panels are hidden by default and toggled with `F2` as lab telemetry. This keeps tuning information available without making the player-facing game read like a developer prototype.
+
 ## Multiplayer preparation
 
 Networking is deferred. Early code should nevertheless:

@@ -22,6 +22,8 @@ namespace PlasticBallLab.PitchLab
         private Coroutine deliveryRoutine;
         private bool isDelivering;
         private bool leftHanded;
+        private Camera labCamera;
+        private Vector3 previousMousePosition;
 
         private const float VisualReleaseDelay = 0.36f;
 
@@ -30,12 +32,16 @@ namespace PlasticBallLab.PitchLab
         public GameObject ActiveBall => activeBall;
         public bool LeftHanded => leftHanded;
         public bool PlayerInputEnabled { get; set; } = true;
+        public bool InputBlocked { get; set; }
+        public bool HudVisible { get; set; } = true;
 
         public void Initialize(WindField field, Transform reticle)
         {
             windField = field;
             aimReticle = reticle;
             pitcherRig = FindAnyObjectByType<PrototypePitcherRig>();
+            labCamera = FindAnyObjectByType<Camera>();
+            previousMousePosition = Input.mousePosition;
             RefreshCurrentDefinition();
             pitcherRig?.SetLeftHanded(leftHanded);
             UpdateAimReticle();
@@ -43,10 +49,11 @@ namespace PlasticBallLab.PitchLab
 
         private void Update()
         {
-            if (PlayerInputEnabled)
+            if (!InputBlocked && PlayerInputEnabled)
             {
                 HandlePitchSelection();
                 HandleAimAndPowerInput();
+                HandleMouseAimInput();
                 HandleWindInput();
 
                 if (Input.GetKeyDown(KeyCode.H) && !isDelivering)
@@ -60,7 +67,7 @@ namespace PlasticBallLab.PitchLab
                 }
             }
 
-            if (Input.GetKeyDown(KeyCode.C))
+            if (!InputBlocked && Input.GetKeyDown(KeyCode.C))
             {
                 ClearPitchHistory();
             }
@@ -78,6 +85,24 @@ namespace PlasticBallLab.PitchLab
 
             float powerInput = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
             power = Mathf.Clamp(power + powerInput * (0.35f * Time.deltaTime), 0.65f, 1.15f);
+            UpdateAimReticle();
+        }
+
+        private void HandleMouseAimInput()
+        {
+            Vector3 mousePosition = Input.mousePosition;
+            bool moved = (mousePosition - previousMousePosition).sqrMagnitude > 0.25f;
+            previousMousePosition = mousePosition;
+            if (!moved || labCamera == null) return;
+
+            Ray ray = labCamera.ScreenPointToRay(mousePosition);
+            Plane platePlane = new Plane(Vector3.forward, new Vector3(0f, 0f, 0.08f));
+            if (!platePlane.Raycast(ray, out float distance)) return;
+
+            Vector3 target = ray.GetPoint(distance);
+            aimOffset = new Vector2(
+                Mathf.Clamp(target.x - TargetPoint.x, -1.25f, 1.25f),
+                Mathf.Clamp(target.y - TargetPoint.y, -0.65f, 1.1f));
             UpdateAimReticle();
         }
 
@@ -143,7 +168,7 @@ namespace PlasticBallLab.PitchLab
 
         public void ThrowPitch()
         {
-            if (isDelivering) return;
+            if (InputBlocked || isDelivering) return;
 
             if (activeBall != null)
             {
@@ -274,12 +299,13 @@ namespace PlasticBallLab.PitchLab
 
         private void OnGUI()
         {
+            if (!HudVisible) return;
             Rect panel = new Rect(24f, 22f, 530f, 288f);
             BackyardHud.Panel(panel, PlayerInputEnabled ? "Player pitching" : "CPU pitching", currentDefinition.Name);
             BackyardHud.MutedLabel(new Rect(46f, 78f, 480f, 24f),
                 $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {(leftHanded ? "LEFTY" : "RIGHTY")}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
             BackyardHud.Label(new Rect(46f, 106f, 480f, 26f), currentDefinition.Description);
-            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "[ / ] BROWSE    1–5 QUICK    H HAND    SPACE THROW");
+            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "MOUSE / WASD AIM    1–5 QUICK    H HAND    SPACE THROW");
             BackyardHud.Label(new Rect(46f, 166f, 420f, 25f),
                 $"TARGET   X {aimOffset.x:+0.00;-0.00;0.00}    Y {aimOffset.y:+0.00;-0.00;0.00}   ·   WASD");
             BackyardHud.Label(new Rect(46f, 198f, 210f, 25f), $"POWER  {power * 100f:0}%");

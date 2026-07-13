@@ -12,6 +12,20 @@ namespace PlasticBallLab.BattingLab
         Bunt
     }
 
+    public readonly struct CompletedPitch
+    {
+        public CompletedPitch(bool swingAttempted, bool crossedStrikeZone, Vector2 platePosition)
+        {
+            SwingAttempted = swingAttempted;
+            CrossedStrikeZone = crossedStrikeZone;
+            PlatePosition = platePosition;
+        }
+
+        public bool SwingAttempted { get; }
+        public bool CrossedStrikeZone { get; }
+        public Vector2 PlatePosition { get; }
+    }
+
     public sealed class BattingLabController : MonoBehaviour
     {
         private const float BatLength = 0.94f;
@@ -54,12 +68,18 @@ namespace PlasticBallLab.BattingLab
         private float missFinishHold;
         private bool recoveringSwing;
         private float swingRecoveryProgress;
+        private bool swingAttemptedThisPitch;
 
         public event System.Action<SwingType> SwingStarted;
         public event System.Action<BattingContactResult> ContactResolved;
+        public event System.Action<CompletedPitch> PitchCompleted;
+        public event System.Action ContactPresentationCompleted;
 
         public event System.Action AtBatReset;
         public bool PlayerInputEnabled { get; set; } = true;
+        public bool InputBlocked { get; set; }
+        public bool ManualResetEnabled { get; set; } = true;
+        public bool HudVisible { get; set; } = true;
 
         public void Initialize(PitchLabController controller)
         {
@@ -98,7 +118,7 @@ namespace PlasticBallLab.BattingLab
             {
                 AdvanceMissFinish();
             }
-            if (PlayerInputEnabled && !swinging)
+            if (!InputBlocked && PlayerInputEnabled && !swinging)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) selectedSwingType = SwingType.Contact;
                 if (Input.GetKeyDown(KeyCode.Alpha2)) selectedSwingType = SwingType.Power;
@@ -116,7 +136,7 @@ namespace PlasticBallLab.BattingLab
                     Swing(SwingType.Bunt);
             }
 
-            if (PlayerInputEnabled)
+            if (!InputBlocked && PlayerInputEnabled)
             {
                 if (!swinging)
                 {
@@ -127,7 +147,7 @@ namespace PlasticBallLab.BattingLab
                 }
             }
 
-            if (Input.GetKeyDown(KeyCode.Return))
+            if (!InputBlocked && ManualResetEnabled && Input.GetKeyDown(KeyCode.Return))
             {
                 ResetAtBat();
             }
@@ -151,12 +171,11 @@ namespace PlasticBallLab.BattingLab
                 {
                     ResolveContact(body, contact);
                 }
-                previousBallPosition = body.position;
-
                 if (!contacted && body.position.z > 0.85f)
                 {
-                    CatchPassedPitch(body);
+                    CatchPassedPitch(body, previousBallPosition, currentBallPosition);
                 }
+                previousBallPosition = body.position;
             }
 
             previousBatBase = currentBatBase;
@@ -268,7 +287,7 @@ namespace PlasticBallLab.BattingLab
 
         public void Swing(SwingType swingType)
         {
-            if (swinging) return;
+            if (swinging || InputBlocked) return;
 
             currentSwingType = swingType;
             committedAimOffset = batAimOffset;
@@ -282,6 +301,7 @@ namespace PlasticBallLab.BattingLab
             hasResult = false;
             timingFeedback = $"{FormatSwingType(swingType)} SWING";
             contactFeedback = "...";
+            if (trackedBall != null) swingAttemptedThisPitch = true;
             SwingStarted?.Invoke(swingType);
         }
 
@@ -465,9 +485,18 @@ namespace PlasticBallLab.BattingLab
             contactFeedback = "WHIFF";
         }
 
-        private void CatchPassedPitch(Rigidbody body)
+        private void CatchPassedPitch(Rigidbody body, Vector3 previousPosition, Vector3 currentPosition)
         {
             pitchComplete = true;
+            const float plateZ = 0.15f;
+            float denominator = currentPosition.z - previousPosition.z;
+            float crossingTime = Mathf.Abs(denominator) > 0.0001f
+                ? Mathf.Clamp01((plateZ - previousPosition.z) / denominator)
+                : 1f;
+            Vector3 crossing = Vector3.Lerp(previousPosition, currentPosition, crossingTime);
+            bool crossedStrikeZone = Mathf.Abs(crossing.x) <= 0.43f
+                && crossing.y >= 0.6f
+                && crossing.y <= 1.5f;
             body.isKinematic = true;
             foreach (Renderer ballRenderer in trackedBall.GetComponentsInChildren<Renderer>())
             {
@@ -479,6 +508,10 @@ namespace PlasticBallLab.BattingLab
                 timingFeedback = "NO SWING";
                 contactFeedback = "TAKE";
             }
+            PitchCompleted?.Invoke(new CompletedPitch(
+                swingAttemptedThisPitch,
+                crossedStrikeZone,
+                new Vector2(crossing.x, crossing.y)));
         }
 
         private void TrackPitch(GameObject ball)
@@ -486,6 +519,7 @@ namespace PlasticBallLab.BattingLab
             trackedBall = ball;
             previousBallPosition = ball.transform.position;
             ResetSwing();
+            swingAttemptedThisPitch = false;
             contactFeedback = "TRACKING PITCH";
         }
 
@@ -501,7 +535,7 @@ namespace PlasticBallLab.BattingLab
 
         private void OnHitFollowCompleted()
         {
-            if (contacted) ResetAtBat();
+            if (contacted) ContactPresentationCompleted?.Invoke();
         }
 
         private void ResetSwing()
@@ -517,6 +551,7 @@ namespace PlasticBallLab.BattingLab
             hasResult = false;
             timingFeedback = "READY";
             contactFeedback = "THROW A PITCH";
+            swingAttemptedThisPitch = false;
             UpdateBatPose();
             previousBatBase = currentBatBase;
             previousBatTip = currentBatTip;
@@ -524,6 +559,7 @@ namespace PlasticBallLab.BattingLab
 
         private void OnGUI()
         {
+            if (!HudVisible) return;
             if (contactFlashAlpha > 0f)
             {
                 Color previous = GUI.color;
@@ -555,7 +591,8 @@ namespace PlasticBallLab.BattingLab
                     BackyardHud.Metric(new Rect(panelX + 22f, 275f, 390f, 30f), "BARRELED  ·  WATCH IT FLY");
             }
 
-            if (BackyardHud.Button(new Rect(panelX + 250f, 305f, 178f, 34f), "RESET  [ENTER]", false))
+            if (ManualResetEnabled
+                && BackyardHud.Button(new Rect(panelX + 250f, 305f, 178f, 34f), "RESET  [ENTER]", false))
             {
                 ResetAtBat();
             }

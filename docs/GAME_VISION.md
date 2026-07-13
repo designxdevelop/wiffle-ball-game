@@ -28,6 +28,8 @@ Players should be recognizable through silhouette, animation, voice, strengths, 
 
 A quick game should fit comfortably into 10–20 minutes. Seasons, drafts, statistics, grudges, and player growth provide the long arc.
 
+The initial quick-game format is three innings with three outs per side. Ties continue into extras, and the home side can end the game with a walk-off. A compact four-person defense—pitcher plus three fielders—keeps the yard readable and wiffle-ball-specific instead of imitating a nine-player professional field.
+
 ## Tone and presentation
 
 - Warm, slightly heightened childhood nostalgia rather than photorealism
@@ -55,7 +57,8 @@ A quick game should fit comfortably into 10–20 minutes. Seasons, drafts, stati
 
 This is not an MLB simulation, a roster database, a physics sandbox without game feel, or an online service at launch. Realism is used to make choices and outcomes convincing; it is not the final goal.
 
+The Pitch/Batting Lab remains a tuning surface, not the normal game presentation. Player-facing builds should lead with the score, situation, and next action; engineering telemetry belongs behind an explicit debug toggle.
+
 ## Working success statement
 
 A new player should throw their first surprising curve within one minute, understand how they caused it within five minutes, and want “one more inning” after their first game ends.
-

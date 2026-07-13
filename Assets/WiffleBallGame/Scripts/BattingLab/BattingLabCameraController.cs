@@ -219,7 +219,7 @@ namespace PlasticBallLab.BattingLab
 
         private void OnGUI()
         {
-            if (currentView != LabView.Batter || labCamera == null || followedBall != null || returningFromHit) return;
+            if (labCamera == null || followedBall != null || returningFromHit) return;
 
             Vector3 lowerLeft = labCamera.WorldToScreenPoint(new Vector3(-0.43f, 0.6f, 0.15f));
             Vector3 upperRight = labCamera.WorldToScreenPoint(new Vector3(0.43f, 1.5f, 0.15f));
@@ -231,7 +231,9 @@ namespace PlasticBallLab.BattingLab
                 upperRight.x - lowerLeft.x,
                 upperRight.y - lowerLeft.y);
             Color previousColor = GUI.color;
-            GUI.color = new Color(0.35f, 0.96f, 0.78f, 0.58f);
+            GUI.color = currentView == LabView.Batter
+                ? new Color(0.35f, 0.96f, 0.78f, 0.58f)
+                : new Color(0.95f, 0.72f, 0.2f, 0.82f);
             DrawBorder(zone, 2f);
             GUI.color = previousColor;
 

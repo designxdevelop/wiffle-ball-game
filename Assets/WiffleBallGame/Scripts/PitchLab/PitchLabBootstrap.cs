@@ -1,6 +1,7 @@
 using PlasticBallLab.Physics;
 using PlasticBallLab.Presentation;
 using PlasticBallLab.BattingLab;
+using PlasticBallLab.GameRules;
 using UnityEngine;
 
 namespace PlasticBallLab.PitchLab
@@ -33,6 +34,8 @@ namespace PlasticBallLab.PitchLab
             batting.Initialize(controller);
             BattingLabMatchupController matchup = gameObject.AddComponent<BattingLabMatchupController>();
             matchup.Initialize(controller, batting, cameras);
+            BackyardGameController game = gameObject.AddComponent<BackyardGameController>();
+            game.Initialize(controller, batting, matchup);
         }
 
         private static Transform CreateEnvironment()

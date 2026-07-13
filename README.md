@@ -2,11 +2,20 @@
 
 A 3D arcade-simulation sports game about the movement, improvisation, and neighborhood rivalries of backyard plastic-ball baseball.
 
-The project is currently in pre-production and begins with a **Pitch Lab**: a deliberately small playable prototype for tuning pitches, wind, ball aerodynamics, and the strike-zone experience before building full games or management modes.
+The project is moving from its original Pitch/Batting Lab into a **three-inning backyard quick game**. The tuned lab physics remain the foundation, while normal play now presents counts, scoring, automatic fielding, side changes, and a complete game flow. Detailed lab telemetry is still available as an optional debug view.
 
 ## Current prototype
 
-The combined Pitch and Batting Lab currently provides:
+The current playable build provides:
+
+- A three-inning quick game with three outs per side, extra innings, and walk-off endings
+- Authoritative balls, strikes, two-strike fouls, strikeouts, walks, outs, runs, and plate-appearance transitions
+- Automatic fair/foul and field-zone resolution for groundouts, flyouts, singles, doubles, triples, home runs, and a right-field pool-rule double
+- Force-at-second ground-ball situations, automatic runner advancement, and visible occupied bases
+- A four-person wiffle-ball defense: the pitcher plus three modeled fielders who break toward projected landing zones
+- A compact scorebug, contextual controls, first-game onboarding, pause, restart, and final-score flow
+- Automatic top/bottom role changes: the player bats as the visitors and pitches against the CPU as the home defense
+- Optional `F2` lab telemetry for pitch selection, aim, power, timing, exit velocity, and launch angle
 
 - Five quick-select pitch presets spanning overhand and submarine release slots
 - A custom aerodynamic force model layered on Unity physics
@@ -39,7 +48,7 @@ Controls:
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
 | `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, plastic riser, or submarine slider |
-| `W` / `A` / `S` / `D` | Aim the pitch or bat, depending on the controlled side |
+| Mouse or `W` / `A` / `S` / `D` | Aim the pitch; WASD also aims the bat |
 | `Q` / `E` | Decrease or increase pitch power |
 | `Space` | Throw a pitch or contact swing, depending on the controlled side |
 | `1` / `2` / `3` | Select contact, power, or bunt while batting |
@@ -47,8 +56,9 @@ Controls:
 | `G` / right click | Power swing |
 | `B` | Bunt |
 | `H` | Switch left- or right-handed batter/pitcher for the role you control |
-| `Enter` | Reset the current at-bat |
-| `Tab` | Switch the player-controlled side (batter or pitcher) |
+| `Enter` / `Space` | Start from onboarding |
+| `Esc` / `P` | Pause or resume |
+| `F2` | Toggle detailed Pitch/Batting Lab telemetry |
 | `Left` / `Right` | Change crosswind |
 | `R` | Reset wind |
 | `C` | Clear retained comparison trails |
@@ -59,12 +69,12 @@ Controls:
 2. Install Unity `6000.5.3f1` (Unity Hub and this editor are installed on the current development Mac).
 3. In Unity Hub, choose **Add project from disk** and select this repository.
 4. Allow Unity to import the project.
-5. Open `Assets/Scenes/PitchLab.unity` if it is not opened automatically.
+5. Open `Assets/Scenes/PitchLab.unity` if it is not opened automatically. The scene name is retained while the runtime transitions from lab to quick game.
 6. Enter Play mode.
 
 The scene is generated on the first successful Unity import by `PitchLabProjectSetup`. It can also be regenerated from **Plastic Ball Lab → Create Pitch Lab Scene**.
 
-## Demoing the Pitch Lab
+## Playing the quick game
 
 ### In the Unity editor
 
@@ -73,8 +83,8 @@ The scene is generated on the first successful Unity import by `PitchLabProjectS
 3. In the Project panel, open `Assets/Scenes/PitchLab.unity`.
 4. Press the Play button at the top of the editor.
 5. Click once inside the Game view so it receives keyboard input.
-6. Use `[` and `]` to browse the pitch catalog (or `1`–`5` for quick slots), then press `Space` to throw.
-7. Use the left and right arrow keys to change the crosswind, and `R` to reset it.
+6. Follow the opening card. You bat in the top half and pitch in the bottom half of each inning.
+7. Press `F2` when you want detailed lab readouts for tuning or diagnosis.
 
 Try the same pitch several times with different crosswinds, then compare its trail with the other pitch families. Exit Play mode before editing the scene.
 
