@@ -1,0 +1,13 @@
+{
+  "name": "BackyardWiffle.EditModeTests",
+  "rootNamespace": "BackyardWiffle.Tests.EditMode",
+  "references": [
+    "BackyardWiffle.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

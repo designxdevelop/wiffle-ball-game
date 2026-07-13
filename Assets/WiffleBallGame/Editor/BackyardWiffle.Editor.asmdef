@@ -1,0 +1,11 @@
+{
+  "name": "BackyardWiffle.Editor",
+  "rootNamespace": "BackyardWiffle.Editor",
+  "references": [
+    "BackyardWiffle.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}
+
