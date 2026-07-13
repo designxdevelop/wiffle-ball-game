@@ -24,7 +24,7 @@ Controls:
 | Input | Action |
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
-| `1`–`4` | Quick-select four-seam, sweeper, 12–6 curve, or wiffle riser |
+| `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, wiffle riser, or submarine slider |
 | `W` / `A` / `S` / `D` | Move the visible aim reticle |
 | `Q` / `E` | Decrease or increase pitch power |
 | `Space` | Throw selected pitch |
@@ -52,7 +52,7 @@ The scene is generated on the first successful Unity import by `PitchLabProjectS
 3. In the Project panel, open `Assets/Scenes/PitchLab.unity`.
 4. Press the Play button at the top of the editor.
 5. Click once inside the Game view so it receives keyboard input.
-6. Use `[` and `]` to browse the pitch catalog (or `1`–`4` for quick slots), then press `Space` to throw.
+6. Use `[` and `]` to browse the pitch catalog (or `1`–`5` for quick slots), then press `Space` to throw.
 7. Use the left and right arrow keys to change the crosswind, and `R` to reset it.
 
 Try the same pitch several times with different crosswinds, then compare its trail with the other pitch families. Exit Play mode before editing the scene.

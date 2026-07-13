@@ -82,6 +82,7 @@ namespace BackyardWiffle.PitchLab
             if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPitch(PitchKind.Sweeper);
             if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPitch(PitchKind.TwelveSixCurve);
             if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.WiffleRiser);
+            if (Input.GetKeyDown(KeyCode.Alpha5)) SelectPitch(PitchKind.SubmarineSlider);
             currentDefinition = PitchDefinition.For(PitchDefinition.Catalog[selectedPitchIndex]);
         }
 
@@ -184,7 +185,7 @@ namespace BackyardWiffle.PitchLab
             GUI.Label(new Rect(40f, 72f, 390f, 22f),
                 $"Selected: {currentDefinition.Name}   {currentDefinition.DeliveryLabel}   [ / ] browse");
             GUI.Label(new Rect(40f, 94f, 390f, 22f), currentDefinition.Description);
-            GUI.Label(new Rect(40f, 116f, 390f, 22f), "Quick: 1 Four-Seam   2 Sweeper   3 12-6   4 Wiffle Riser");
+            GUI.Label(new Rect(40f, 116f, 410f, 22f), "Quick: 1 Four-Seam  2 Sweeper  3 12-6  4 Riser  5 Sub Slider");
             GUI.Label(new Rect(40f, 138f, 380f, 22f), $"Aim: X {aimOffset.x:+0.00;-0.00;0.00}   Y {aimOffset.y:+0.00;-0.00;0.00}   (WASD)");
             GUI.Label(new Rect(40f, 160f, 380f, 22f), $"Power: {power * 100f:0}%   (Q / E)");
             GUI.Label(new Rect(40f, 182f, 380f, 22f), "Space: throw   C: clear comparison trails");
