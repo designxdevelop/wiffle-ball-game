@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using BackyardWiffle.Physics;
-using BackyardWiffle.PitchLab;
+using PlasticBallLab.Physics;
+using PlasticBallLab.PitchLab;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace BackyardWiffle.Tests.EditMode
+namespace PlasticBallLab.Tests.EditMode
 {
     public sealed class PitchDefinitionTests
     {
@@ -30,7 +30,7 @@ namespace BackyardWiffle.Tests.EditMode
         [Test]
         public void RiserAndDrop_ProduceOppositeVerticalForces()
         {
-            Vector3 riser = ForceFor(PitchKind.WiffleRiser, Vector3.zero);
+            Vector3 riser = ForceFor(PitchKind.PlasticRiser, Vector3.zero);
             Vector3 drop = ForceFor(PitchKind.GhostDrop, Vector3.zero);
 
             Assert.That(riser.y, Is.GreaterThan(0.05f));
@@ -38,9 +38,9 @@ namespace BackyardWiffle.Tests.EditMode
         }
 
         [Test]
-        public void WiffleRiser_UsesSubmarineReleaseSlot()
+        public void PlasticRiser_UsesSubmarineReleaseSlot()
         {
-            PitchDefinition riser = PitchDefinition.For(PitchKind.WiffleRiser);
+            PitchDefinition riser = PitchDefinition.For(PitchKind.PlasticRiser);
 
             Assert.That(riser.DeliveryLabel, Is.EqualTo("SUBMARINE"));
             Assert.That(riser.ReleasePoint.y, Is.InRange(0.3f, 0.5f));

@@ -33,6 +33,7 @@ sysinfo.txt
 *.apk
 *.aab
 *.unitypackage
+*.blend1
 
 # macOS
 .DS_Store

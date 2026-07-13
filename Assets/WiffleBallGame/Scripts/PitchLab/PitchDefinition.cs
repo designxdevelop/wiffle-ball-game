@@ -1,13 +1,13 @@
 using System;
-using BackyardWiffle.Physics;
+using PlasticBallLab.Physics;
 using UnityEngine;
 
-namespace BackyardWiffle.PitchLab
+namespace PlasticBallLab.PitchLab
 {
     public enum PitchCategory
     {
         MlbInspired,
-        BackyardWiffle
+        PlasticOriginal
     }
 
     public enum PitchKind
@@ -25,8 +25,8 @@ namespace BackyardWiffle.PitchLab
         CircleChange,
         Splitter,
         Knuckleball,
-        WiffleRiser,
-        WiffleScrewball,
+        PlasticRiser,
+        PerforatedScrewball,
         GhostDrop,
         BackyardBoomerang,
         Corkscrew,
@@ -74,14 +74,14 @@ namespace BackyardWiffle.PitchLab
 
         public string CategoryLabel => Category == PitchCategory.MlbInspired
             ? "MLB-INSPIRED"
-            : "BACKYARD WIFFLE";
+            : "PLASTIC-BALL ORIGINAL";
 
         public static PitchDefinition For(PitchKind kind)
         {
             AerodynamicsConfig fastball = MlbFastballConfig();
             AerodynamicsConfig breaking = MlbBreakingConfig();
             AerodynamicsConfig offspeed = MlbOffspeedConfig();
-            AerodynamicsConfig wiffle = WiffleConfig();
+            AerodynamicsConfig plastic = PlasticBallConfig();
 
             switch (kind)
             {
@@ -139,37 +139,37 @@ namespace BackyardWiffle.PitchLab
                     knuckleball.TurbulenceCoefficient = 0.07f;
                     return Create("Knuckleball", PitchCategory.MlbInspired, "Minimal spin with an unstable flutter.", 18.5f,
                         new Vector3(1.1f, 0.6f, 0.3f), new Color(0.9f, 0.9f, 0.9f), knuckleball);
-                case PitchKind.WiffleRiser:
-                    return Create("Wiffle Riser", PitchCategory.BackyardWiffle,
+                case PitchKind.PlasticRiser:
+                    return Create("Plastic Riser", PitchCategory.PlasticOriginal,
                         "Rogers-style submarine slot; backspin makes it climb from below.", 24f,
-                        new Vector3(-118f, 0f, 18f), new Color(0.1f, 0.95f, 1f), wiffle,
+                        new Vector3(-118f, 0f, 18f), new Color(0.1f, 0.95f, 1f), plastic,
                         initialPerforationAxis: Vector3.up,
                         releasePoint: new Vector3(0.72f, 0.4f, -13.1f),
                         deliveryLabel: "SUBMARINE");
-                case PitchKind.WiffleScrewball:
-                    return Create("Wiffle Screwball", PitchCategory.BackyardWiffle, "Hard arm-side bend with downward action.", 22f,
-                        new Vector3(34f, 112f, 15f), new Color(0.2f, 1f, 0.45f), wiffle,
+                case PitchKind.PerforatedScrewball:
+                    return Create("Perforated Screwball", PitchCategory.PlasticOriginal, "Hard arm-side bend with downward action.", 22f,
+                        new Vector3(34f, 112f, 15f), new Color(0.2f, 1f, 0.45f), plastic,
                         new Vector3(0.75f, -0.45f, 0.1f));
                 case PitchKind.GhostDrop:
-                    return Create("Ghost Drop", PitchCategory.BackyardWiffle, "Floats briefly, then disappears below the bat.", 20f,
-                        new Vector3(145f, 0f, 20f), new Color(1f, 0.2f, 0.72f), wiffle, Vector3.down);
+                    return Create("Ghost Drop", PitchCategory.PlasticOriginal, "Floats briefly, then disappears below the bat.", 20f,
+                        new Vector3(145f, 0f, 20f), new Color(1f, 0.2f, 0.72f), plastic, Vector3.down);
                 case PitchKind.BackyardBoomerang:
-                    AerodynamicsConfig boomerang = wiffle;
+                    AerodynamicsConfig boomerang = plastic;
                     boomerang.MagnusCoefficient = 0.62f;
                     boomerang.MaximumLiftCoefficient = 0.34f;
-                    return Create("Backyard Boomerang", PitchCategory.BackyardWiffle, "An intentionally absurd sweeping bend.", 19f,
+                    return Create("Backyard Boomerang", PitchCategory.PlasticOriginal, "An intentionally absurd sweeping bend.", 19f,
                         new Vector3(0f, -155f, 12f), new Color(1f, 0.28f, 0.08f), boomerang, Vector3.left);
                 case PitchKind.Corkscrew:
-                    return Create("Corkscrew", PitchCategory.BackyardWiffle, "Climbs and bends on a diagonal axis.", 20f,
-                        new Vector3(-82f, 86f, 34f), new Color(0.25f, 0.55f, 1f), wiffle,
+                    return Create("Corkscrew", PitchCategory.PlasticOriginal, "Climbs and bends on a diagonal axis.", 20f,
+                        new Vector3(-82f, 86f, 34f), new Color(0.25f, 0.55f, 1f), plastic,
                         new Vector3(0.6f, 0.8f, 0.1f));
                 case PitchKind.DancingKnuckle:
-                    AerodynamicsConfig dancing = wiffle;
+                    AerodynamicsConfig dancing = plastic;
                     dancing.DragCoefficient = 0.34f;
                     dancing.MagnusCoefficient = 0.03f;
                     dancing.PerforationCoefficient = 0.1f;
                     dancing.TurbulenceCoefficient = 0.22f;
-                    return Create("Dancing Knuckle", PitchCategory.BackyardWiffle, "A slow, barely controlled side-to-side dance.", 18f,
+                    return Create("Dancing Knuckle", PitchCategory.PlasticOriginal, "A slow, barely controlled side-to-side dance.", 18f,
                         new Vector3(1.3f, 0.8f, 0.5f), new Color(1f, 0.95f, 0.72f), dancing,
                         new Vector3(0.65f, 0.45f, 0.6f));
                 default:
@@ -252,7 +252,7 @@ namespace BackyardWiffle.PitchLab
             return config;
         }
 
-        private static AerodynamicsConfig WiffleConfig()
+        private static AerodynamicsConfig PlasticBallConfig()
         {
             AerodynamicsConfig config = AerodynamicsConfig.PrototypeDefault;
             config.DragCoefficient = 0.36f;

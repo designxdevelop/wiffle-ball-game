@@ -1,4 +1,4 @@
-# Backyard Wiffle Ball Game
+# Plastic Ball Lab
 
 A 3D arcade-simulation sports game about the movement, improvisation, and neighborhood rivalries of backyard plastic-ball baseball.
 
@@ -11,19 +11,20 @@ The combined Pitch and Batting Lab currently provides:
 - Four pitch presets: curve, riser, drop, and knuckle
 - A custom aerodynamic force model layered on Unity physics
 - Predictive targeting that compensates for each pitch's break, drag, steady wind, and selected power
-- Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the wiffle riser
+- Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the plastic riser
 - A Rogers-inspired submarine slider that sweeps glove-side and resists drop from the same low slot
 - Wind and gust simulation
-- A code-generated backyard test scene
-- On-screen controls and a live flight readout
-- A batter's-eye camera and one-button swing
+- A warm, code-generated backyard field with mowing depth, dirt lanes, mound, plate, chalk, backstop, fence, trees, lighting, and soft shadows
+- Compact role-specific HUD panels with persistent pitch/bat targets and a live flight readout
+- A straight-on batter's-eye camera plus an offset pitcher camera
 - Swept bat contact that catches fast pitches between physics frames
 - Early, perfect, and late timing plus five contact-quality outcomes
-- Exit velocity, launch angle, and excellent-contact slow motion
+- Exit velocity, launch angle, restrained contact flash/camera impulse, sound-ready events, and contact slow motion
 - Rapid at-bat reset for pitch-after-pitch testing
 - High-contrast spinning seams and perforations for batter-side depth judgment
 - Batter- or pitcher-controlled roles with an imperfect computer opponent that can miss, chase, take, and lose command
-- Rough pitcher and handed batter blockouts with a two-hand loaded batting pose
+- Original Blender-generated, skinned low-poly pitcher and batter models with bone-driven stance, handed grip, swing, windup, stride, release, and follow-through
+- Pitch physics release synchronized to the visual delivery release point
 - Edit-mode tests for the aerodynamic model
 - Unity 6.5's Universal Render Pipeline
 
@@ -32,7 +33,7 @@ Controls:
 | Input | Action |
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
-| `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, wiffle riser, or submarine slider |
+| `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, plastic riser, or submarine slider |
 | `W` / `A` / `S` / `D` | Aim the pitch or bat, depending on the controlled side |
 | `Q` / `E` | Decrease or increase pitch power |
 | `Space` | Throw a pitch or contact swing, depending on the controlled side |
@@ -56,7 +57,7 @@ Controls:
 5. Open `Assets/Scenes/PitchLab.unity` if it is not opened automatically.
 6. Enter Play mode.
 
-The scene is generated on the first successful Unity import by `PitchLabProjectSetup`. It can also be regenerated from **Wiffle Ball → Create Pitch Lab Scene**.
+The scene is generated on the first successful Unity import by `PitchLabProjectSetup`. It can also be regenerated from **Plastic Ball Lab → Create Pitch Lab Scene**.
 
 ## Demoing the Pitch Lab
 
@@ -80,7 +81,7 @@ Build the app with:
 ./scripts/build-macos.sh
 ```
 
-Then open `Builds/BackyardBallPrototype.app`. The standalone app uses the same controls and does not require the Unity editor to remain open.
+Then open `Builds/PlasticBallLab.app`. The standalone app uses the same controls and does not require the Unity editor to remain open.
 
 ### As a standalone Windows app
 
@@ -90,7 +91,7 @@ The development Mac can cross-build the Windows version. In Unity Hub, find Unit
 ./scripts/build-windows.sh
 ```
 
-The build is written to `Builds/Windows/` with `BackyardBallPrototype.exe`. Copy or zip the entire `Builds/Windows/` folder when moving it to a Windows machine; the generated data folder and Unity runtime files beside the `.exe` are required.
+The build is written to `Builds/Windows/` with `PlasticBallLab.exe`. Copy or zip the entire `Builds/Windows/` folder when moving it to a Windows machine; the generated data folder and Unity runtime files beside the `.exe` are required.
 
 To build through the Unity editor instead, open **File → Build Profiles**, select **Windows**, choose **Switch Platform**, set the architecture to **Intel 64-bit**, and build into `Builds/Windows/`. If Windows is unavailable in Build Profiles, install the Windows Build Support module through Unity Hub first.
 
@@ -102,6 +103,8 @@ To build through the Unity editor instead, open **File → Build Profiles**, sel
 - `docs/ROADMAP.md` — milestone order and explicit deferrals
 - `Assets/WiffleBallGame/Scripts` — prototype runtime code
 - `Assets/WiffleBallGame/Tests` — edit-mode physics tests
+- `art/blender/backyard_players.blend` — editable source for the original player models
+- `tools/blender/generate_backyard_players.py` — reproducible Blender 5 headless asset generator
 
 ## Verification
 
@@ -125,6 +128,6 @@ Create a Windows 64-bit build from macOS after installing Unity's Windows Build 
 
 Tests are also available in **Window → General → Test Runner → EditMode** inside the editor.
 
-## Naming note
+## Working-title note
 
-“Wiffle” is a registered trademark. The repository name and design documents use it descriptively during development; a commercial title and final equipment designs must be original unless a license is obtained.
+`Plastic Ball Lab` is a descriptive development title. It intentionally avoids using another sports-game franchise or equipment brand as the product name; commercial naming still requires a dedicated clearance pass.

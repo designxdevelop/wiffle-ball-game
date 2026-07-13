@@ -1,8 +1,8 @@
 {
-  "name": "BackyardWiffle.EditModeTests",
-  "rootNamespace": "BackyardWiffle.Tests.EditMode",
+  "name": "PlasticBallLab.EditModeTests",
+  "rootNamespace": "PlasticBallLab.Tests.EditMode",
   "references": [
-    "BackyardWiffle.Runtime"
+    "PlasticBallLab.Runtime"
   ],
   "includePlatforms": [
     "Editor"

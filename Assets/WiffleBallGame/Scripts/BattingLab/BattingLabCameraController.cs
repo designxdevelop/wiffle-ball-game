@@ -1,7 +1,7 @@
-using BackyardWiffle.PitchLab;
+using PlasticBallLab.PitchLab;
 using UnityEngine;
 
-namespace BackyardWiffle.BattingLab
+namespace PlasticBallLab.BattingLab
 {
     public sealed class BattingLabCameraController : MonoBehaviour
     {
@@ -11,20 +11,28 @@ namespace BackyardWiffle.BattingLab
             Batter
         }
 
-        private static readonly Vector3 PitcherPosition = new Vector3(0f, 1.72f, -13.55f);
-        private static readonly Vector3 PitcherLookAt = new Vector3(0f, 1.05f, 0f);
-        private static readonly Vector3 BatterPosition = new Vector3(0f, 1.92f, 3.35f);
-        private static readonly Vector3 BatterLookAt = new Vector3(0f, 1.22f, -10.5f);
+        private static readonly Vector3 PitcherPosition = new Vector3(4.15f, 2.08f, -18.1f);
+        private static readonly Vector3 PitcherLookAt = new Vector3(0f, 1.02f, -0.4f);
+        private static readonly Vector3 BatterPosition = new Vector3(0f, 1.72f, 3.85f);
+        private static readonly Vector3 BatterLookAt = new Vector3(0f, 1.18f, -8.8f);
 
         private Camera labCamera;
         private Renderer[] pitcherRenderers;
         private LabView currentView;
+        private Vector3 basePosition;
+        private Quaternion baseRotation;
+        private float baseFieldOfView;
+        private float impactTimer;
+        private float impactStrength;
+        private Transform pitchTarget;
 
         public void Initialize(Camera camera)
         {
             labCamera = camera;
-            GameObject pitcher = GameObject.Find("Prototype Pitcher");
+            GameObject pitcher = GameObject.Find("Backyard Pitcher");
             pitcherRenderers = pitcher != null ? pitcher.GetComponentsInChildren<Renderer>() : new Renderer[0];
+            GameObject target = GameObject.Find("Aim Reticle");
+            pitchTarget = target != null ? target.transform : null;
             SetView(LabView.Pitcher);
         }
 
@@ -43,13 +51,43 @@ namespace BackyardWiffle.BattingLab
             currentView = view;
             Vector3 position = view == LabView.Pitcher ? PitcherPosition : BatterPosition;
             Vector3 target = view == LabView.Pitcher ? PitcherLookAt : BatterLookAt;
-            labCamera.transform.position = position;
+            basePosition = position;
+            labCamera.transform.position = basePosition;
             labCamera.transform.LookAt(target);
-            labCamera.fieldOfView = view == LabView.Pitcher ? 52f : 54f;
+            baseRotation = labCamera.transform.rotation;
+            baseFieldOfView = view == LabView.Pitcher ? 43f : 49f;
+            labCamera.fieldOfView = baseFieldOfView;
             foreach (Renderer pitcherRenderer in pitcherRenderers)
             {
-                pitcherRenderer.enabled = view == LabView.Batter;
+                pitcherRenderer.enabled = true;
             }
+
+        }
+
+        public void PlayContactImpact(bool excellent)
+        {
+            impactTimer = excellent ? 0.36f : 0.2f;
+            impactStrength = excellent ? 1f : 0.48f;
+        }
+
+        private void LateUpdate()
+        {
+            if (labCamera == null) return;
+            if (impactTimer <= 0f)
+            {
+                labCamera.transform.position = basePosition;
+                labCamera.transform.rotation = baseRotation;
+                labCamera.fieldOfView = Mathf.Lerp(labCamera.fieldOfView, baseFieldOfView, Time.unscaledDeltaTime * 12f);
+                return;
+            }
+
+            impactTimer -= Time.unscaledDeltaTime;
+            float fade = Mathf.Clamp01(impactTimer / 0.36f) * impactStrength;
+            float jitterX = (Mathf.PerlinNoise(Time.unscaledTime * 34f, 0.17f) - 0.5f) * 0.055f * fade;
+            float jitterY = (Mathf.PerlinNoise(0.61f, Time.unscaledTime * 31f) - 0.5f) * 0.04f * fade;
+            labCamera.transform.position = basePosition + labCamera.transform.right * jitterX + Vector3.up * jitterY;
+            labCamera.transform.rotation = baseRotation;
+            labCamera.fieldOfView = baseFieldOfView - 2.2f * fade;
         }
 
         private void OnGUI()
@@ -66,10 +104,24 @@ namespace BackyardWiffle.BattingLab
                 upperRight.x - lowerLeft.x,
                 upperRight.y - lowerLeft.y);
             Color previousColor = GUI.color;
-            GUI.color = new Color(0.2f, 1f, 0.9f, 0.92f);
-            DrawBorder(zone, 3f);
-            GUI.Label(new Rect(zone.x, zone.y - 24f, zone.width, 22f), "YOUR ZONE");
+            GUI.color = new Color(0.35f, 0.96f, 0.78f, 0.58f);
+            DrawBorder(zone, 2f);
             GUI.color = previousColor;
+
+            if (pitchTarget == null) return;
+            Vector3 targetPoint = labCamera.WorldToScreenPoint(pitchTarget.position);
+            if (targetPoint.z <= 0f) return;
+            Vector2 screenTarget = new Vector2(targetPoint.x, Screen.height - targetPoint.y);
+            GUI.color = new Color(0.28f, 1f, 0.82f, 0.96f);
+            DrawTargetMarker(screenTarget, 16f, 3f);
+            GUI.color = previousColor;
+        }
+
+        private static void DrawTargetMarker(Vector2 center, float radius, float thickness)
+        {
+            DrawBorder(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), thickness);
+            GUI.DrawTexture(new Rect(center.x - 4f, center.y - thickness * 0.5f, 8f, thickness), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(center.x - thickness * 0.5f, center.y - 4f, thickness, 8f), Texture2D.whiteTexture);
         }
 
         private static void DrawBorder(Rect rect, float thickness)

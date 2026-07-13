@@ -1,123 +1,342 @@
+using System.Collections;
 using UnityEngine;
 
-namespace BackyardWiffle.Presentation
+namespace PlasticBallLab.Presentation
 {
+    internal sealed class DrivenBone
+    {
+        private readonly Transform bone;
+        private readonly Quaternion restWorldRotation;
+        private readonly Vector3 restWorldDirection;
+
+        public Transform Transform => bone;
+
+        public DrivenBone(Transform root, string boneName, string childName)
+        {
+            bone = BlenderPlayerModel.FindBone(root, boneName);
+            Transform child = BlenderPlayerModel.FindBone(root, childName);
+            restWorldRotation = bone.rotation;
+            restWorldDirection = (child.position - bone.position).normalized;
+        }
+
+        public void Pose(Vector3 start, Vector3 end)
+        {
+            Vector3 direction = end - start;
+            if (direction.sqrMagnitude < 0.0001f) return;
+            bone.position = start;
+            bone.rotation = Quaternion.FromToRotation(restWorldDirection, direction.normalized) * restWorldRotation;
+        }
+    }
+
+    internal static class BlenderPlayerModel
+    {
+        public static Transform Instantiate(string resourcePath, string instanceName)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null)
+            {
+                Debug.LogError($"Missing skinned Blender player resource: {resourcePath}");
+                return new GameObject(instanceName).transform;
+            }
+
+            GameObject instance = Object.Instantiate(prefab);
+            instance.name = instanceName;
+            instance.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            instance.transform.localScale = Vector3.one;
+            Animator animator = instance.GetComponentInChildren<Animator>();
+            if (animator != null) animator.enabled = false;
+            ApplyRuntimeMaterials(instance.transform);
+            return instance.transform;
+        }
+
+        public static Transform FindBone(Transform root, string name)
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == name) return child;
+            }
+            Debug.LogError($"Missing bone {name} in skinned Blender model {root.name}");
+            return root;
+        }
+
+        private static void ApplyRuntimeMaterials(Transform root)
+        {
+            Material pitcherJersey = PrototypeMaterial.Create(new Color(0.62f, 0.08f, 0.045f), 0.18f);
+            Material pitcherAccent = PrototypeMaterial.Create(new Color(0.95f, 0.2f, 0.055f), 0.23f);
+            Material batterJersey = PrototypeMaterial.Create(new Color(0.04f, 0.18f, 0.48f), 0.18f);
+            Material batterAccent = PrototypeMaterial.Create(new Color(0.06f, 0.4f, 0.78f), 0.23f);
+            Material pants = PrototypeMaterial.Create(new Color(0.78f, 0.77f, 0.64f), 0.08f);
+            Material skin = PrototypeMaterial.Create(new Color(0.72f, 0.42f, 0.23f), 0.2f);
+            Material shoes = PrototypeMaterial.Create(new Color(0.055f, 0.06f, 0.055f), 0.34f);
+            Material glove = PrototypeMaterial.Create(new Color(0.23f, 0.09f, 0.025f), 0.1f);
+            Material ink = PrototypeMaterial.Create(new Color(0.03f, 0.025f, 0.02f), 0.38f);
+            Material lettering = PrototypeMaterial.Create(new Color(0.95f, 0.78f, 0.32f), 0.12f);
+
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] materials = renderer.sharedMaterials;
+                for (int index = 0; index < materials.Length; index++)
+                {
+                    string name = materials[index] != null ? materials[index].name : string.Empty;
+                    if (name.Contains("Pitcher Jersey")) materials[index] = pitcherJersey;
+                    else if (name.Contains("Pitcher Accent")) materials[index] = pitcherAccent;
+                    else if (name.Contains("Batter Jersey")) materials[index] = batterJersey;
+                    else if (name.Contains("Batter Accent")) materials[index] = batterAccent;
+                    else if (name.Contains("Canvas Pants")) materials[index] = pants;
+                    else if (name.Contains("Rubber Shoes")) materials[index] = shoes;
+                    else if (name.Contains("Leather Glove")) materials[index] = glove;
+                    else if (name.Contains("Eyes")) materials[index] = ink;
+                    else if (name.Contains("Lettering")) materials[index] = lettering;
+                    else materials[index] = skin;
+                }
+                renderer.sharedMaterials = materials;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                renderer.receiveShadows = true;
+                if (renderer is SkinnedMeshRenderer skinned)
+                {
+                    skinned.updateWhenOffscreen = true;
+                    skinned.localBounds = new Bounds(Vector3.up, new Vector3(5f, 5f, 5f));
+                }
+            }
+        }
+    }
+
     public sealed class PrototypeBatterRig
     {
         private readonly Transform root;
-        private readonly Transform armA;
-        private readonly Transform armB;
-        private readonly Transform handA;
-        private readonly Transform handB;
+        private readonly Transform hips;
+        private readonly Transform spine;
+        private readonly Transform head;
+        private readonly Quaternion hipsRest;
+        private readonly Quaternion spineRest;
+        private readonly Quaternion headRest;
+        private readonly DrivenBone leadUpperArm;
+        private readonly DrivenBone leadForearm;
+        private readonly Transform leadHand;
+        private readonly DrivenBone rearUpperArm;
+        private readonly DrivenBone rearForearm;
+        private readonly Transform rearHand;
+        private readonly DrivenBone leadUpperLeg;
+        private readonly DrivenBone leadLowerLeg;
+        private readonly Transform leadFoot;
+        private readonly DrivenBone rearUpperLeg;
+        private readonly DrivenBone rearLowerLeg;
+        private readonly Transform rearFoot;
 
         public PrototypeBatterRig()
         {
-            Material jersey = PrototypeMaterial.Create(new Color(0.12f, 0.28f, 0.62f));
-            Material pants = PrototypeMaterial.Create(new Color(0.82f, 0.84f, 0.78f));
-            Material skin = PrototypeMaterial.Create(new Color(0.72f, 0.48f, 0.3f));
-
-            root = new GameObject("Prototype Batter").transform;
-            CreatePart("Batter Torso", PrimitiveType.Capsule, root, new Vector3(0f, 1.17f, 0f), new Vector3(0.42f, 0.46f, 0.3f), jersey);
-            CreatePart("Batter Head", PrimitiveType.Sphere, root, new Vector3(0f, 1.82f, -0.02f), Vector3.one * 0.28f, skin);
-            CreatePart("Batter Helmet", PrimitiveType.Sphere, root, new Vector3(0f, 1.91f, -0.02f), new Vector3(0.31f, 0.18f, 0.31f), jersey);
-            CreatePart("Batter Front Leg", PrimitiveType.Cylinder, root, new Vector3(-0.16f, 0.48f, 0f), new Vector3(0.13f, 0.48f, 0.13f), pants);
-            CreatePart("Batter Back Leg", PrimitiveType.Cylinder, root, new Vector3(0.16f, 0.48f, 0.04f), new Vector3(0.13f, 0.48f, 0.13f), pants);
-
-            armA = CreatePart("Batter Lead Arm", PrimitiveType.Cylinder, root, Vector3.zero, Vector3.one, skin).transform;
-            armB = CreatePart("Batter Rear Arm", PrimitiveType.Cylinder, root, Vector3.zero, Vector3.one, skin).transform;
-            handA = CreatePart("Batter Lead Hand", PrimitiveType.Sphere, root, Vector3.zero, Vector3.one * 0.13f, skin).transform;
-            handB = CreatePart("Batter Rear Hand", PrimitiveType.Sphere, root, Vector3.zero, Vector3.one * 0.13f, skin).transform;
+            root = BlenderPlayerModel.Instantiate("Models/BackyardBatter", "Backyard Batter");
+            hips = BlenderPlayerModel.FindBone(root, "Hips");
+            spine = BlenderPlayerModel.FindBone(root, "Spine");
+            head = BlenderPlayerModel.FindBone(root, "Head");
+            hipsRest = hips.localRotation;
+            spineRest = spine.localRotation;
+            headRest = head.localRotation;
+            leadUpperArm = new DrivenBone(root, "LeadUpperArm", "LeadForearm");
+            leadForearm = new DrivenBone(root, "LeadForearm", "LeadHand");
+            leadHand = BlenderPlayerModel.FindBone(root, "LeadHand");
+            rearUpperArm = new DrivenBone(root, "RearUpperArm", "RearForearm");
+            rearForearm = new DrivenBone(root, "RearForearm", "RearHand");
+            rearHand = BlenderPlayerModel.FindBone(root, "RearHand");
+            leadUpperLeg = new DrivenBone(root, "LeadUpperLeg", "LeadLowerLeg");
+            leadLowerLeg = new DrivenBone(root, "LeadLowerLeg", "LeadFoot");
+            leadFoot = BlenderPlayerModel.FindBone(root, "LeadFoot");
+            rearUpperLeg = new DrivenBone(root, "RearUpperLeg", "RearLowerLeg");
+            rearLowerLeg = new DrivenBone(root, "RearLowerLeg", "RearFoot");
+            rearFoot = BlenderPlayerModel.FindBone(root, "RearFoot");
         }
 
-        public void UpdatePose(bool leftHanded, Vector3 batHandle)
+        public void UpdatePose(bool leftHanded, Vector3 batHandle, float swingProgress, bool swinging)
         {
-            float stanceX = leftHanded ? -0.92f : 0.92f;
-            root.position = new Vector3(stanceX, 0f, 0.48f);
+            float side = leftHanded ? -1f : 1f;
+            root.SetPositionAndRotation(new Vector3(0.98f * side, 0f, 0.45f), Quaternion.identity);
+            float bodyTurn = swinging ? Mathf.Sin(Mathf.Clamp01(swingProgress) * Mathf.PI) * 22f : -6f;
+            hips.localRotation = hipsRest * Quaternion.Euler(0f, side * (swinging ? -9f * Mathf.Sin(swingProgress * Mathf.PI) : 3f), 0f);
+            spine.localRotation = spineRest * Quaternion.Euler(0f, side * bodyTurn, side * -3f);
+            head.localRotation = headRest * Quaternion.Euler(0f, side * -bodyTurn * 0.28f, 0f);
 
-            Vector3 shoulderA = root.position + new Vector3(leftHanded ? 0.18f : -0.18f, 1.5f, -0.02f);
-            Vector3 shoulderB = root.position + new Vector3(leftHanded ? -0.18f : 0.18f, 1.5f, 0.04f);
-            Vector3 gripDirection = leftHanded ? Vector3.left : Vector3.right;
-            Vector3 gripA = batHandle + gripDirection * 0.045f;
-            Vector3 gripB = batHandle - gripDirection * 0.045f + Vector3.up * 0.035f;
+            Vector3 leadHip = root.position + new Vector3(-0.17f * side, 0.91f, 0.02f);
+            Vector3 rearHip = root.position + new Vector3(0.17f * side, 0.91f, 0.08f);
+            float stride = swinging ? Mathf.SmoothStep(0f, 0.17f, Mathf.Clamp01(swingProgress / 0.45f)) : 0f;
+            Vector3 leadFootPoint = root.position + new Vector3(-0.29f * side, 0.12f, -0.14f - stride);
+            Vector3 rearFootPoint = root.position + new Vector3(0.28f * side, 0.12f, 0.15f);
+            Vector3 leadKnee = Vector3.Lerp(leadHip, leadFootPoint, 0.52f) + new Vector3(-0.025f * side, 0f, -0.06f);
+            Vector3 rearKnee = Vector3.Lerp(rearHip, rearFootPoint, 0.52f) + new Vector3(0.025f * side, 0f, 0.055f);
+            leadUpperLeg.Pose(leadHip, leadKnee);
+            leadLowerLeg.Pose(leadKnee, leadFootPoint);
+            rearUpperLeg.Pose(rearHip, rearKnee);
+            rearLowerLeg.Pose(rearKnee, rearFootPoint);
+            PoseFoot(leadFoot, leadFootPoint, -Vector3.forward);
+            PoseFoot(rearFoot, rearFootPoint, -Vector3.forward);
 
-            SetCylinderBetween(armA, shoulderA, gripA, 0.085f);
-            SetCylinderBetween(armB, shoulderB, gripB, 0.085f);
-            handA.position = gripA;
-            handB.position = gripB;
+            Vector3 leadShoulder = root.position + new Vector3(-0.22f * side, 1.51f, -0.02f);
+            Vector3 rearShoulder = root.position + new Vector3(0.22f * side, 1.51f, 0.04f);
+            Vector3 gripAcross = Vector3.right * side;
+            Vector3 leadGrip = batHandle - gripAcross * 0.045f;
+            Vector3 rearGrip = batHandle + gripAcross * 0.045f + Vector3.up * 0.035f;
+            Vector3 leadElbow = Vector3.Lerp(leadShoulder, leadGrip, 0.5f) + new Vector3(-0.12f * side, -0.1f, 0.07f);
+            Vector3 rearElbow = Vector3.Lerp(rearShoulder, rearGrip, 0.46f) + new Vector3(0.18f * side, 0.12f, 0.08f);
+            leadUpperArm.Pose(leadShoulder, leadElbow);
+            leadForearm.Pose(leadElbow, leadGrip);
+            leadHand.position = leadGrip;
+            rearUpperArm.Pose(rearShoulder, rearElbow);
+            rearForearm.Pose(rearElbow, rearGrip);
+            rearHand.position = rearGrip;
         }
 
-        private static GameObject CreatePart(
-            string name,
-            PrimitiveType primitive,
-            Transform parent,
-            Vector3 localPosition,
-            Vector3 localScale,
-            Material material)
+        private static void PoseFoot(Transform foot, Vector3 position, Vector3 forward)
         {
-            GameObject part = GameObject.CreatePrimitive(primitive);
-            part.name = name;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localScale = localScale;
-            part.GetComponent<Collider>().enabled = false;
-            part.GetComponent<Renderer>().sharedMaterial = material;
-            return part;
+            foot.position = position;
+            foot.rotation = Quaternion.LookRotation(forward, Vector3.up);
+        }
+    }
+
+    public sealed class PrototypePitcherRig : MonoBehaviour
+    {
+        private Transform model;
+        private Transform hips;
+        private Transform spine;
+        private Transform head;
+        private Quaternion hipsRest;
+        private Quaternion spineRest;
+        private Quaternion headRest;
+        private DrivenBone plantUpperLeg;
+        private DrivenBone plantLowerLeg;
+        private Transform plantFoot;
+        private DrivenBone strideUpperLeg;
+        private DrivenBone strideLowerLeg;
+        private Transform strideFoot;
+        private DrivenBone throwingUpperArm;
+        private DrivenBone throwingForearm;
+        private Transform throwingHand;
+        private DrivenBone gloveUpperArm;
+        private DrivenBone gloveForearm;
+        private Transform gloveHand;
+        private Coroutine deliveryRoutine;
+
+        public void Build()
+        {
+            transform.position = new Vector3(0f, 0.13f, -12.55f);
+            model = BlenderPlayerModel.Instantiate("Models/BackyardPitcher", "Pitcher Skinned Model");
+            model.SetParent(transform, false);
+            model.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            hips = BlenderPlayerModel.FindBone(model, "Hips");
+            spine = BlenderPlayerModel.FindBone(model, "Spine");
+            head = BlenderPlayerModel.FindBone(model, "Head");
+            hipsRest = hips.localRotation;
+            spineRest = spine.localRotation;
+            headRest = head.localRotation;
+            plantUpperLeg = new DrivenBone(model, "LeadUpperLeg", "LeadLowerLeg");
+            plantLowerLeg = new DrivenBone(model, "LeadLowerLeg", "LeadFoot");
+            plantFoot = BlenderPlayerModel.FindBone(model, "LeadFoot");
+            strideUpperLeg = new DrivenBone(model, "RearUpperLeg", "RearLowerLeg");
+            strideLowerLeg = new DrivenBone(model, "RearLowerLeg", "RearFoot");
+            strideFoot = BlenderPlayerModel.FindBone(model, "RearFoot");
+            throwingUpperArm = new DrivenBone(model, "RearUpperArm", "RearForearm");
+            throwingForearm = new DrivenBone(model, "RearForearm", "RearHand");
+            throwingHand = BlenderPlayerModel.FindBone(model, "RearHand");
+            gloveUpperArm = new DrivenBone(model, "LeadUpperArm", "LeadForearm");
+            gloveForearm = new DrivenBone(model, "LeadForearm", "LeadHand");
+            gloveHand = BlenderPlayerModel.FindBone(model, "LeadHand");
+            ApplyPose(0f, new Vector3(0.34f, 1.6f, -12.16f));
         }
 
-        internal static void SetCylinderBetween(Transform cylinder, Vector3 start, Vector3 end, float radius)
+        public void PlayDelivery(Vector3 releasePoint)
         {
-            Vector3 delta = end - start;
-            cylinder.position = (start + end) * 0.5f;
-            cylinder.rotation = Quaternion.FromToRotation(Vector3.up, delta.normalized);
-            cylinder.localScale = new Vector3(radius, delta.magnitude * 0.5f, radius);
+            if (deliveryRoutine != null) StopCoroutine(deliveryRoutine);
+            deliveryRoutine = StartCoroutine(Delivery(releasePoint));
+        }
+
+        private IEnumerator Delivery(Vector3 releasePoint)
+        {
+            float elapsed = 0f;
+            const float duration = 0.58f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                ApplyPose(Mathf.Clamp01(elapsed / duration), releasePoint);
+                yield return null;
+            }
+            float settle = 0f;
+            while (settle < 0.5f)
+            {
+                settle += Time.unscaledDeltaTime;
+                ApplyPose(Mathf.Lerp(1f, 0f, Mathf.SmoothStep(0f, 1f, settle / 0.5f)), releasePoint);
+                yield return null;
+            }
+            ApplyPose(0f, releasePoint);
+            deliveryRoutine = null;
+        }
+
+        private void ApplyPose(float progress, Vector3 releasePoint)
+        {
+            float drive = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.22f) / 0.48f));
+            float release = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.5f) / 0.2f));
+            float follow = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.7f) / 0.3f));
+            bool submarine = releasePoint.y < 1.15f;
+            hips.localRotation = hipsRest * Quaternion.Euler(0f, 13f * drive, 0f);
+            spine.localRotation = spineRest * Quaternion.Euler(10f * drive, -12f * drive, submarine ? -25f * drive : -7f * drive);
+            head.localRotation = headRest * Quaternion.Euler(-5f * drive, 8f * drive, 0f);
+
+            Vector3 worldRoot = transform.position;
+            Vector3 plantHip = worldRoot + new Vector3(-0.17f, 0.91f, 0f);
+            Vector3 strideHip = worldRoot + new Vector3(0.17f, 0.91f, 0.03f);
+            Vector3 plantFootPoint = worldRoot + new Vector3(-0.18f, 0.07f, -0.04f);
+            Vector3 strideStart = worldRoot + new Vector3(0.2f, 0.07f, 0.04f);
+            Vector3 strideLift = worldRoot + new Vector3(0.28f, 0.74f, 0.2f);
+            Vector3 strideFinish = worldRoot + new Vector3(0.42f, 0.07f, 0.82f);
+            float windup = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.28f));
+            float stride = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((progress - 0.28f) / 0.48f));
+            Vector3 strideFootPoint = Vector3.Lerp(Vector3.Lerp(strideStart, strideLift, windup), strideFinish, stride);
+            Vector3 plantKnee = Vector3.Lerp(plantHip, plantFootPoint, 0.52f) + new Vector3(-0.04f, 0f, -0.03f);
+            Vector3 strideKnee = Vector3.Lerp(strideHip, strideFootPoint, 0.52f) + new Vector3(0.04f, 0.02f, 0.08f);
+            plantUpperLeg.Pose(plantHip, plantKnee);
+            plantLowerLeg.Pose(plantKnee, plantFootPoint);
+            strideUpperLeg.Pose(strideHip, strideKnee);
+            strideLowerLeg.Pose(strideKnee, strideFootPoint);
+            plantFoot.position = plantFootPoint;
+            plantFoot.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+            strideFoot.position = strideFootPoint;
+            strideFoot.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+
+            Vector3 throwShoulder = worldRoot + new Vector3(0.24f, 1.52f, 0f);
+            Vector3 gloveShoulder = worldRoot + new Vector3(-0.24f, 1.52f, 0.02f);
+            Vector3 setPoint = worldRoot + new Vector3(0.08f, 1.42f, 0.24f);
+            Vector3 cockPoint = submarine
+                ? worldRoot + new Vector3(0.48f, 0.92f, -0.1f)
+                : worldRoot + new Vector3(0.48f, 1.76f, -0.12f);
+            Vector3 handTarget = Vector3.Lerp(setPoint, cockPoint, drive);
+            handTarget = Vector3.Lerp(handTarget, releasePoint, release);
+            handTarget = Vector3.Lerp(handTarget, worldRoot + new Vector3(-0.15f, 0.78f, 0.72f), follow);
+            Vector3 actionThrowElbow = Vector3.Lerp(throwShoulder, handTarget, 0.48f)
+                + (submarine ? new Vector3(0.3f, -0.18f, -0.03f) : new Vector3(0.25f, 0.16f, -0.04f));
+            Vector3 setThrowElbow = worldRoot + new Vector3(0.34f, 1.27f, 0.06f);
+            Vector3 throwElbow = Vector3.Lerp(setThrowElbow, actionThrowElbow, Mathf.Max(drive, release));
+            Vector3 gloveSet = worldRoot + new Vector3(-0.06f, 1.42f, 0.24f);
+            Vector3 gloveExtended = worldRoot + new Vector3(-0.43f, 1.28f, 0.62f);
+            Vector3 gloveTucked = worldRoot + new Vector3(-0.18f, 1.16f, 0.18f);
+            Vector3 gloveTarget = Vector3.Lerp(gloveSet, gloveExtended, drive);
+            gloveTarget = Vector3.Lerp(gloveTarget, gloveTucked, release);
+            Vector3 actionGloveElbow = Vector3.Lerp(gloveShoulder, gloveTarget, 0.52f) + new Vector3(-0.16f, 0.05f, -0.02f);
+            Vector3 setGloveElbow = worldRoot + new Vector3(-0.34f, 1.27f, 0.06f);
+            Vector3 gloveElbow = Vector3.Lerp(setGloveElbow, actionGloveElbow, Mathf.Max(drive, release));
+            throwingUpperArm.Pose(throwShoulder, throwElbow);
+            throwingForearm.Pose(throwElbow, handTarget);
+            throwingHand.position = handTarget;
+            gloveUpperArm.Pose(gloveShoulder, gloveElbow);
+            gloveForearm.Pose(gloveElbow, gloveTarget);
+            gloveHand.position = gloveTarget;
         }
     }
 
     public static class PrototypePlayerVisual
     {
-        public static void CreatePitcher()
+        public static PrototypePitcherRig CreatePitcher()
         {
-            Material jersey = PrototypeMaterial.Create(new Color(0.72f, 0.16f, 0.12f));
-            Material pants = PrototypeMaterial.Create(new Color(0.86f, 0.84f, 0.72f));
-            Material skin = PrototypeMaterial.Create(new Color(0.66f, 0.42f, 0.25f));
-            Transform root = new GameObject("Prototype Pitcher").transform;
-            root.position = new Vector3(0f, 0f, -12.55f);
-
-            CreatePart("Pitcher Torso", PrimitiveType.Capsule, root, new Vector3(0f, 1.18f, 0f), new Vector3(0.44f, 0.48f, 0.32f), jersey);
-            CreatePart("Pitcher Head", PrimitiveType.Sphere, root, new Vector3(0f, 1.84f, 0f), Vector3.one * 0.28f, skin);
-            CreatePart("Pitcher Cap", PrimitiveType.Sphere, root, new Vector3(0f, 1.94f, 0f), new Vector3(0.31f, 0.16f, 0.31f), jersey);
-            CreatePart("Pitcher Plant Leg", PrimitiveType.Cylinder, root, new Vector3(-0.16f, 0.48f, 0f), new Vector3(0.13f, 0.48f, 0.13f), pants);
-            Transform strideLeg = CreatePart("Pitcher Stride Leg", PrimitiveType.Cylinder, root, Vector3.zero, Vector3.one, pants).transform;
-            PrototypeBatterRig.SetCylinderBetween(
-                strideLeg,
-                root.position + new Vector3(0.16f, 0.88f, 0f),
-                root.position + new Vector3(0.42f, 0.08f, 0.55f),
-                0.13f);
-
-            Transform throwingArm = CreatePart("Pitcher Throwing Arm", PrimitiveType.Cylinder, root, Vector3.zero, Vector3.one, skin).transform;
-            PrototypeBatterRig.SetCylinderBetween(
-                throwingArm,
-                root.position + new Vector3(0.24f, 1.5f, 0f),
-                root.position + new Vector3(0.62f, 1.3f, 0.48f),
-                0.085f);
-        }
-
-        private static GameObject CreatePart(
-            string name,
-            PrimitiveType primitive,
-            Transform parent,
-            Vector3 localPosition,
-            Vector3 localScale,
-            Material material)
-        {
-            GameObject part = GameObject.CreatePrimitive(primitive);
-            part.name = name;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localScale = localScale;
-            part.GetComponent<Collider>().enabled = false;
-            part.GetComponent<Renderer>().sharedMaterial = material;
-            return part;
+            GameObject root = new GameObject("Backyard Pitcher");
+            PrototypePitcherRig rig = root.AddComponent<PrototypePitcherRig>();
+            rig.Build();
+            return rig;
         }
     }
 }

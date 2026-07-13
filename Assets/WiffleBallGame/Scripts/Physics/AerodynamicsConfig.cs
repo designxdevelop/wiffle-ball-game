@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace BackyardWiffle.Physics
+namespace PlasticBallLab.Physics
 {
     [Serializable]
     public struct AerodynamicsConfig

@@ -1,8 +1,8 @@
-using BackyardWiffle.Physics;
+using PlasticBallLab.Physics;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace BackyardWiffle.Tests.EditMode
+namespace PlasticBallLab.Tests.EditMode
 {
     public sealed class AerodynamicsModelTests
     {

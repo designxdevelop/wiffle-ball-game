@@ -1,8 +1,9 @@
 using System.Collections;
-using BackyardWiffle.PitchLab;
+using PlasticBallLab.PitchLab;
+using PlasticBallLab.Presentation;
 using UnityEngine;
 
-namespace BackyardWiffle.BattingLab
+namespace PlasticBallLab.BattingLab
 {
     public sealed class BattingLabMatchupController : MonoBehaviour
     {
@@ -17,7 +18,7 @@ namespace BackyardWiffle.BattingLab
             PitchKind.FourSeamFastball,
             PitchKind.Sweeper,
             PitchKind.TwelveSixCurve,
-            PitchKind.WiffleRiser,
+            PitchKind.PlasticRiser,
             PitchKind.SubmarineSlider
         };
 
@@ -199,22 +200,20 @@ namespace BackyardWiffle.BattingLab
 
         private void OnGUI()
         {
-            float panelX = Screen.width * 0.5f - 155f;
-            GUI.Box(new Rect(panelX, 18f, 310f, 104f), "CONTROL A SIDE  [TAB TO SWITCH]");
+            float panelX = Screen.width * 0.5f - 215f;
+            Rect panel = new Rect(panelX, 22f, 430f, 130f);
+            BackyardHud.Panel(panel, "Choose your role  ·  Tab switches", controlledSide == ControlledSide.Batter ? "YOU ARE BATTING" : "YOU ARE PITCHING");
 
             bool batting = controlledSide == ControlledSide.Batter;
-            GUI.enabled = !batting;
-            if (GUI.Button(new Rect(panelX + 12f, 48f, 136f, 30f), "BATTER"))
+            if (BackyardHud.Button(new Rect(panelX + 22f, 78f, 184f, 32f), "BATTER", batting, !batting))
                 SetControlledSide(ControlledSide.Batter);
-            GUI.enabled = batting;
-            if (GUI.Button(new Rect(panelX + 162f, 48f, 136f, 30f), "PITCHER"))
+            if (BackyardHud.Button(new Rect(panelX + 224f, 78f, 184f, 32f), "PITCHER", !batting, batting))
                 SetControlledSide(ControlledSide.Pitcher);
-            GUI.enabled = true;
 
             if (controlledSide == ControlledSide.Pitcher)
-                GUI.Label(new Rect(panelX + 74f, 92f, 220f, 22f), $"CPU BATTER: {computerStatus}");
+                BackyardHud.MutedLabel(new Rect(panelX + 80f, 116f, 300f, 22f), $"CPU BATTER  ·  {computerStatus}");
             else
-                GUI.Label(new Rect(panelX + 74f, 92f, 220f, 22f), $"CPU PITCHER: {computerStatus}");
+                BackyardHud.MutedLabel(new Rect(panelX + 80f, 116f, 300f, 22f), $"CPU PITCHER  ·  {computerStatus}");
         }
     }
 }

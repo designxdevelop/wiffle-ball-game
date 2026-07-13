@@ -1,5 +1,5 @@
 #if UNITY_EDITOR
-using BackyardWiffle.PitchLab;
+using PlasticBallLab.PitchLab;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
-namespace BackyardWiffle.Editor
+namespace PlasticBallLab.Editor
 {
     [InitializeOnLoad]
     public static class PitchLabProjectSetup
@@ -23,7 +23,7 @@ namespace BackyardWiffle.Editor
             EditorApplication.delayCall += SetupProject;
         }
 
-        [MenuItem("Wiffle Ball/Create Pitch Lab Scene")]
+        [MenuItem("Plastic Ball Lab/Create Pitch Lab Scene")]
         public static void CreateScene()
         {
             if (!AssetDatabase.IsValidFolder(SceneDirectory))

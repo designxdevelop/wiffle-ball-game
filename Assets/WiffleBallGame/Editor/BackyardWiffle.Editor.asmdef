@@ -1,8 +1,8 @@
 {
-  "name": "BackyardWiffle.Editor",
-  "rootNamespace": "BackyardWiffle.Editor",
+  "name": "PlasticBallLab.Editor",
+  "rootNamespace": "PlasticBallLab.Editor",
   "references": [
-    "BackyardWiffle.Runtime",
+    "PlasticBallLab.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime"
   ],

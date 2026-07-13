@@ -1,8 +1,8 @@
-using BackyardWiffle.BattingLab;
+using PlasticBallLab.BattingLab;
 using NUnit.Framework;
 using UnityEngine;
 
-namespace BackyardWiffle.Tests.EditMode
+namespace PlasticBallLab.Tests.EditMode
 {
     public sealed class BattingContactSolverTests
     {

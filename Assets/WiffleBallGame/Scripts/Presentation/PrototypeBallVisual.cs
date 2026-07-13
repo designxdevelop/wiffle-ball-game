@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace BackyardWiffle.Presentation
+namespace PlasticBallLab.Presentation
 {
     public static class PrototypeBallVisual
     {
@@ -18,10 +18,10 @@ namespace BackyardWiffle.Presentation
             shell.transform.localPosition = Vector3.zero;
             shell.transform.localScale = Vector3.one * 1.8f;
             shell.GetComponent<Collider>().enabled = false;
-            shell.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.98f, 0.97f, 0.9f));
+            shell.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.98f, 0.96f, 0.82f), 0.42f);
 
-            CreateSeam(shell.transform, Quaternion.Euler(24f, 18f, 0f));
-            CreateSeam(shell.transform, Quaternion.Euler(-24f, -18f, 0f));
+            CreateSeam(shell.transform, Quaternion.Euler(27f, 18f, 0f));
+            CreateSeam(shell.transform, Quaternion.Euler(-27f, -18f, 0f));
 
             CreatePerforation(shell.transform, new Vector3(0f, 0.48f, 0f));
             CreatePerforation(shell.transform, new Vector3(0.22f, 0.43f, 0f));
@@ -40,8 +40,8 @@ namespace BackyardWiffle.Presentation
             seam.useWorldSpace = false;
             seam.loop = true;
             seam.positionCount = 40;
-            seam.startWidth = 0.0045f;
-            seam.endWidth = 0.0045f;
+            seam.startWidth = 0.006f;
+            seam.endWidth = 0.006f;
             seam.numCornerVertices = 2;
             seam.material = PrototypeMaterial.CreateTrail();
             seam.startColor = SeamColor;

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace BackyardWiffle.Physics
+namespace PlasticBallLab.Physics
 {
     [RequireComponent(typeof(Rigidbody))]
     public sealed class AerodynamicBall : MonoBehaviour
@@ -52,6 +52,12 @@ namespace BackyardWiffle.Physics
 
         private void FixedUpdate()
         {
+            if (body == null || body.isKinematic)
+            {
+                lastAerodynamicForce = Vector3.zero;
+                return;
+            }
+
             Vector3 wind = windField != null
                 ? windField.Sample(transform.position, Time.fixedTime)
                 : Vector3.zero;

@@ -6,7 +6,7 @@ UNITY_VERSION="$(awk '/m_EditorVersion:/ { print $2 }' "$PROJECT_ROOT/ProjectSet
 UNITY_APP="/Applications/Unity/Hub/Editor/$UNITY_VERSION/Unity.app"
 WINDOWS_SUPPORT="$UNITY_APP/Contents/PlaybackEngines/WindowsStandaloneSupport"
 OUTPUT_DIR="$PROJECT_ROOT/Builds/Windows"
-OUTPUT="$OUTPUT_DIR/BackyardBallPrototype.exe"
+OUTPUT="$OUTPUT_DIR/PlasticBallLab.exe"
 
 if [[ ! -d "$WINDOWS_SUPPORT" ]]; then
   echo "Windows Build Support is not installed for Unity $UNITY_VERSION."

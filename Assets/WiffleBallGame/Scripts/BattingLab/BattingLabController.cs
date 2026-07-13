@@ -1,10 +1,10 @@
 using System.Collections;
-using BackyardWiffle.Physics;
-using BackyardWiffle.PitchLab;
-using BackyardWiffle.Presentation;
+using PlasticBallLab.Physics;
+using PlasticBallLab.PitchLab;
+using PlasticBallLab.Presentation;
 using UnityEngine;
 
-namespace BackyardWiffle.BattingLab
+namespace PlasticBallLab.BattingLab
 {
     public enum SwingType
     {
@@ -18,7 +18,7 @@ namespace BackyardWiffle.BattingLab
         private const float BatLength = 0.94f;
         private const float BatRadius = 0.055f;
         private const float BallRadius = 0.0365f;
-        private static readonly Vector3 LoadedBatPivot = new Vector3(0.76f, 1.36f, 0.34f);
+        private static readonly Vector3 LoadedBatPivot = new Vector3(1.16f, 1.39f, 0.5f);
         private static readonly Vector3 ContactBatPivot = new Vector3(0.58f, 0.91f, 0.12f);
 
         private PitchLabController pitchLab;
@@ -47,6 +47,11 @@ namespace BackyardWiffle.BattingLab
         private SwingType currentSwingType = SwingType.Contact;
         private SwingType selectedSwingType = SwingType.Contact;
         private Vector3 previousMousePosition;
+        private BattingLabCameraController cameraController;
+        private float contactFlashAlpha;
+
+        public event System.Action<SwingType> SwingStarted;
+        public event System.Action<BattingContactResult> ContactResolved;
 
         public event System.Action AtBatReset;
         public bool PlayerInputEnabled { get; set; } = true;
@@ -55,6 +60,7 @@ namespace BackyardWiffle.BattingLab
         {
             pitchLab = controller;
             labCamera = FindAnyObjectByType<Camera>();
+            cameraController = FindAnyObjectByType<BattingLabCameraController>();
             previousMousePosition = Input.mousePosition;
             pitchLab.PitchThrown += TrackPitch;
             CreateBat();
@@ -69,6 +75,7 @@ namespace BackyardWiffle.BattingLab
 
         private void Update()
         {
+            contactFlashAlpha = Mathf.MoveTowards(contactFlashAlpha, 0f, Time.unscaledDeltaTime * 0.85f);
             if (PlayerInputEnabled && !swinging)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1)) selectedSwingType = SwingType.Contact;
@@ -144,18 +151,31 @@ namespace BackyardWiffle.BattingLab
 
         private void CreateBat()
         {
-            GameObject bat = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            bat.name = "Prototype Bat";
-            bat.GetComponent<Collider>().enabled = false;
-            bat.GetComponent<Renderer>().sharedMaterial = PrototypeMaterial.Create(new Color(0.95f, 0.62f, 0.16f));
-            bat.transform.localScale = new Vector3(BatRadius, BatLength * 0.5f, BatRadius);
+            GameObject bat = new GameObject("Sun-Faded Plastic Bat");
             batVisual = bat.transform;
+            Material barrelMaterial = PrototypeMaterial.Create(new Color(0.95f, 0.55f, 0.09f), 0.28f);
+            Material gripMaterial = PrototypeMaterial.Create(new Color(0.16f, 0.19f, 0.18f), 0.32f);
+            CreateBatPart("Bat Barrel", PrimitiveType.Cylinder, batVisual, new Vector3(0f, 0.2f, 0f), new Vector3(0.07f, 0.27f, 0.07f), barrelMaterial);
+            CreateBatPart("Bat Handle", PrimitiveType.Cylinder, batVisual, new Vector3(0f, -0.28f, 0f), new Vector3(0.035f, 0.21f, 0.035f), gripMaterial);
+            CreateBatPart("Bat Knob", PrimitiveType.Sphere, batVisual, new Vector3(0f, -0.485f, 0f), new Vector3(0.065f, 0.045f, 0.065f), barrelMaterial);
+            CreateBatPart("Barrel Cap", PrimitiveType.Sphere, batVisual, new Vector3(0f, 0.475f, 0f), new Vector3(0.071f, 0.055f, 0.071f), barrelMaterial);
             batterRig = new PrototypeBatterRig();
 
             GameObject target = new GameObject("Bat Aim Target");
             batTargetReticle = target.transform;
             CreateTargetPiece(target.transform, Vector3.zero, new Vector3(0.2f, 0.018f, 0.018f));
             CreateTargetPiece(target.transform, Vector3.zero, new Vector3(0.018f, 0.2f, 0.018f));
+        }
+
+        private static void CreateBatPart(string name, PrimitiveType primitive, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
+        {
+            GameObject part = GameObject.CreatePrimitive(primitive);
+            part.name = name;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPosition;
+            part.transform.localScale = localScale;
+            part.GetComponent<Collider>().enabled = false;
+            part.GetComponent<Renderer>().sharedMaterial = material;
         }
 
         private static void CreateTargetPiece(Transform parent, Vector3 localPosition, Vector3 scale)
@@ -186,6 +206,7 @@ namespace BackyardWiffle.BattingLab
             hasResult = false;
             timingFeedback = $"{FormatSwingType(swingType)} SWING";
             contactFeedback = "...";
+            SwingStarted?.Invoke(swingType);
         }
 
         public void SetComputerAim(Vector2 aim)
@@ -257,9 +278,14 @@ namespace BackyardWiffle.BattingLab
                     ? Mathf.SmoothStep(0f, 55f, (swingProgress - 0.56f) / 0.44f)
                     : Mathf.SmoothStep(-180f, -235f, (swingProgress - 0.56f) / 0.44f);
             }
-            float loft = currentSwingType == SwingType.Bunt
+            float actionLoft = currentSwingType == SwingType.Bunt
                 ? Mathf.Lerp(5f, 2f, Mathf.Clamp01(swingProgress / 0.32f))
                 : Mathf.Lerp(5f, 11f, Mathf.Sin(swingProgress * Mathf.PI));
+            float loft = !swinging
+                ? 66f
+                : swingProgress < 0.2f
+                    ? Mathf.Lerp(66f, actionLoft, Mathf.SmoothStep(0f, 1f, swingProgress / 0.2f))
+                    : actionLoft;
             Vector3 direction = Quaternion.AngleAxis(yaw, Vector3.up)
                 * (Quaternion.AngleAxis(loft, Vector3.forward) * Vector3.right);
 
@@ -280,7 +306,7 @@ namespace BackyardWiffle.BattingLab
                 batVisual.position = (currentBatBase + currentBatTip) * 0.5f;
                 batVisual.rotation = Quaternion.FromToRotation(Vector3.up, direction);
             }
-            batterRig?.UpdatePose(leftHanded, currentBatBase);
+            batterRig?.UpdatePose(leftHanded, currentBatBase, swingProgress, swinging);
 
             if (batTargetReticle != null)
             {
@@ -325,6 +351,28 @@ namespace BackyardWiffle.BattingLab
                 if (excellentContactRoutine != null) StopCoroutine(excellentContactRoutine);
                 excellentContactRoutine = StartCoroutine(ExcellentContactBeat());
             }
+            else
+            {
+                if (excellentContactRoutine != null) StopCoroutine(excellentContactRoutine);
+                excellentContactRoutine = StartCoroutine(StandardContactBeat());
+            }
+
+            TrailRenderer trail = body.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.time = 4.5f;
+                trail.startWidth = lastResult.Excellent ? 0.065f : 0.048f;
+                trail.endWidth = 0.006f;
+                trail.startColor = lastResult.Excellent
+                    ? new Color(1f, 0.72f, 0.2f, 0.94f)
+                    : new Color(1f, 0.88f, 0.55f, 0.76f);
+                trail.endColor = new Color(1f, 0.45f, 0.12f, 0.03f);
+            }
+
+            contactFlashAlpha = lastResult.Excellent ? 0.18f : 0.1f;
+            if (cameraController == null) cameraController = FindAnyObjectByType<BattingLabCameraController>();
+            cameraController?.PlayContactImpact(lastResult.Excellent);
+            ContactResolved?.Invoke(lastResult);
         }
 
         private void ResolveMiss()
@@ -363,6 +411,14 @@ namespace BackyardWiffle.BattingLab
             yield return new WaitForSecondsRealtime(0.1f);
             Time.timeScale = 0.32f;
             yield return new WaitForSecondsRealtime(0.42f);
+            Time.timeScale = 1f;
+            excellentContactRoutine = null;
+        }
+
+        private IEnumerator StandardContactBeat()
+        {
+            Time.timeScale = 0.18f;
+            yield return new WaitForSecondsRealtime(0.045f);
             Time.timeScale = 1f;
             excellentContactRoutine = null;
         }
@@ -411,28 +467,38 @@ namespace BackyardWiffle.BattingLab
 
         private void OnGUI()
         {
-            float panelX = Screen.width - 355f;
-            GUI.Box(new Rect(panelX, 20f, 335f, 326f), "BATTING LAB");
-            GUI.Label(new Rect(panelX + 20f, 50f, 300f, 24f), "1 CONTACT   2 POWER   3 BUNT   SPACE SWING");
-            GUI.Label(new Rect(panelX + 20f, 70f, 290f, 24f),
-                PlayerInputEnabled
-                    ? $"WASD AIM  X {batAimOffset.x:+0.00;-0.00;0.00}  Y {batAimOffset.y:+0.00;-0.00;0.00}"
-                    : "CPU OWNS SWING + AIM");
-            GUI.Label(new Rect(panelX + 20f, 90f, 290f, 22f),
-                $"STANCE {(leftHanded ? "LEFT" : "RIGHT")} [H]   SELECTED {FormatSwingType(selectedSwingType)}");
-
-            DrawSwingTypeButtons(panelX);
-            GUI.Label(new Rect(panelX + 20f, 152f, 290f, 28f), $"TIMING   {timingFeedback}");
-            GUI.Label(new Rect(panelX + 20f, 178f, 290f, 28f), $"CONTACT  {contactFeedback}");
-            if (hasResult)
+            if (contactFlashAlpha > 0f)
             {
-                GUI.Label(new Rect(panelX + 20f, 204f, 290f, 24f), $"EXIT VELO  {lastResult.ExitVelocityMph:0.0} MPH");
-                GUI.Label(new Rect(panelX + 20f, 228f, 290f, 24f), $"LAUNCH     {lastResult.LaunchAngle:+0.0;-0.0;0.0} DEG");
-                if (lastResult.Excellent)
-                    GUI.Label(new Rect(panelX + 20f, 252f, 290f, 24f), "BARRELED — WATCH IT FLY");
+                Color previous = GUI.color;
+                GUI.color = new Color(1f, 0.72f, 0.3f, contactFlashAlpha);
+                GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = previous;
             }
 
-            if (GUI.Button(new Rect(panelX + 172f, 280f, 140f, 34f), "RESET  [ENTER]"))
+            float panelX = Screen.width - 474f;
+            Rect panel = new Rect(panelX, 22f, 450f, 342f);
+            BackyardHud.Panel(panel, PlayerInputEnabled ? "Player batting" : "CPU batting", "AT THE PLATE");
+            BackyardHud.MutedLabel(new Rect(panelX + 22f, 76f, 405f, 22f),
+                PlayerInputEnabled
+                    ? $"WASD AIM  ·  X {batAimOffset.x:+0.00;-0.00;0.00}  Y {batAimOffset.y:+0.00;-0.00;0.00}"
+                    : "CPU OWNS SWING + AIM");
+            BackyardHud.Label(new Rect(panelX + 22f, 101f, 405f, 24f),
+                $"{(leftHanded ? "LEFT" : "RIGHT")}-HANDED  [H]    ·    SPACE / F SWING");
+
+            DrawSwingTypeButtons(panelX);
+            BackyardHud.MutedLabel(new Rect(panelX + 22f, 176f, 100f, 24f), "TIMING");
+            BackyardHud.Metric(new Rect(panelX + 120f, 170f, 285f, 32f), timingFeedback);
+            BackyardHud.MutedLabel(new Rect(panelX + 22f, 211f, 100f, 24f), "CONTACT");
+            BackyardHud.Metric(new Rect(panelX + 120f, 205f, 285f, 32f), contactFeedback);
+            if (hasResult)
+            {
+                BackyardHud.Label(new Rect(panelX + 22f, 246f, 190f, 28f), $"EXIT  {lastResult.ExitVelocityMph:0.0} MPH");
+                BackyardHud.Label(new Rect(panelX + 220f, 246f, 190f, 28f), $"LAUNCH  {lastResult.LaunchAngle:+0.0;-0.0;0.0}°");
+                if (lastResult.Excellent)
+                    BackyardHud.Metric(new Rect(panelX + 22f, 275f, 390f, 30f), "BARRELED  ·  WATCH IT FLY");
+            }
+
+            if (BackyardHud.Button(new Rect(panelX + 250f, 305f, 178f, 34f), "RESET  [ENTER]", false))
             {
                 ResetAtBat();
             }
@@ -506,11 +572,12 @@ namespace BackyardWiffle.BattingLab
             for (int index = 0; index < types.Length; index++)
             {
                 SwingType type = types[index];
-                bool wasEnabled = GUI.enabled;
-                GUI.enabled = PlayerInputEnabled && selectedSwingType != type;
-                if (GUI.Button(new Rect(panelX + 18f + index * 101f, 116f, 94f, 28f), FormatSwingType(type)))
+                if (BackyardHud.Button(
+                    new Rect(panelX + 22f + index * 137f, 134f, 126f, 30f),
+                    $"{index + 1}  {FormatSwingType(type)}",
+                    selectedSwingType == type,
+                    PlayerInputEnabled && selectedSwingType != type))
                     selectedSwingType = type;
-                GUI.enabled = wasEnabled;
             }
         }
     }

@@ -1,14 +1,20 @@
 using UnityEngine;
+using System.Collections.Generic;
 
-namespace BackyardWiffle.Presentation
+namespace PlasticBallLab.Presentation
 {
     public static class PrototypeMaterial
     {
         private const string ResourceName = "BackyardPrototypeColor";
         private const string TrailResourceName = "BackyardPrototypeTrail";
 
-        public static Material Create(Color color)
+        private static readonly Dictionary<string, Material> MaterialCache = new Dictionary<string, Material>();
+
+        public static Material Create(Color color, float smoothness = 0.12f)
         {
+            string key = $"{ColorUtility.ToHtmlStringRGBA(color)}-{smoothness:0.00}";
+            if (MaterialCache.TryGetValue(key, out Material cached)) return cached;
+
             Shader shader = Resources.Load<Shader>(ResourceName);
             if (shader == null)
             {
@@ -20,6 +26,8 @@ namespace BackyardWiffle.Presentation
             {
                 color = color
             };
+            material.SetFloat("_Smoothness", smoothness);
+            MaterialCache[key] = material;
             return material;
         }
 

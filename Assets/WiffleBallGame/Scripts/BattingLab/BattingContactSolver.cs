@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace BackyardWiffle.BattingLab
+namespace PlasticBallLab.BattingLab
 {
     public enum SwingTiming
     {

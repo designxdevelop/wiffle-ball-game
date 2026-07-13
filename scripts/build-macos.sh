@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUTPUT="$PROJECT_ROOT/Builds/BackyardBallPrototype.app"
+OUTPUT="$PROJECT_ROOT/Builds/PlasticBallLab.app"
 
 "$PROJECT_ROOT/scripts/unity-editor.sh" \
   -batchmode \
@@ -13,4 +13,3 @@ OUTPUT="$PROJECT_ROOT/Builds/BackyardBallPrototype.app"
   -logFile "$PROJECT_ROOT/Logs/macos-build.log"
 
 echo "macOS build created: $OUTPUT"
-

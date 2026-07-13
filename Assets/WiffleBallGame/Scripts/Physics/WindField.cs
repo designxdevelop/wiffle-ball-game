@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace BackyardWiffle.Physics
+namespace PlasticBallLab.Physics
 {
     public sealed class WindField : MonoBehaviour
     {

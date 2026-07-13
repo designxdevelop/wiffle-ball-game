@@ -77,5 +77,6 @@ At least five outside testers complete a session. Continue only if most report t
 
 ## Current implementation slice
 
-The repository begins one level earlier with the Pitch Lab. It proves the custom ball-flight model, wind behavior, pitch presets, visualization, and tuning workflow before batting is introduced.
+The repository now combines the Pitch and Batting Labs. The implemented slice includes role-based human/CPU play, pitch aiming and power, swept bat contact, contact/power/bunt swings, left/right stance, timing/contact telemetry, exit velocity, launch angle, synchronized pitcher delivery, and a presentation/readability pass built from original procedural and Blender-generated assets.
 
+The next work remains feel validation and tuning inside this lab. Innings, scoring, controllable fielding, teams, and stadium-scale polish remain deferred to later milestones.

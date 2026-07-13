@@ -1,4 +1,4 @@
-Shader "BackyardWiffle/PrototypeTrail"
+Shader "PlasticBallLab/PrototypeTrail"
 {
     SubShader
     {

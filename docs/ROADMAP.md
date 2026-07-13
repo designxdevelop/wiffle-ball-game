@@ -30,6 +30,8 @@ Exit: four readable, repeatable, enjoyable pitch families respond correctly to w
 
 Exit: testers choose to continue batting without progression rewards.
 
+Current status: the technical loop and first visual-readability pass are implemented. Swept contact, swing types, aiming, role-based CPU play, camera feedback, synchronized delivery, skinned original player models, and contact telemetry are in place. Human feel-tuning and repeated outside playtests are still required before this milestone exits.
+
 ## Milestone 3 — One inning (weeks 9–12)
 
 - Add counts, outs, scoring, pitcher AI, and turn transitions
@@ -77,4 +79,3 @@ Online multiplayer is an evidence-gated expansion, not a launch promise.
 4. Tune ball mass, drag, lift, spin decay, and field scale against video references.
 5. Choose the first expressive pitching-control experiment.
 6. Begin the swept-contact Batting Lab only after Pitch Lab exit criteria are met.
-

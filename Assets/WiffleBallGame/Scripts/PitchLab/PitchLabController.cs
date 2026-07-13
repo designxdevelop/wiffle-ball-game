@@ -1,9 +1,10 @@
+using System.Collections;
 using System.Collections.Generic;
-using BackyardWiffle.Physics;
-using BackyardWiffle.Presentation;
+using PlasticBallLab.Physics;
+using PlasticBallLab.Presentation;
 using UnityEngine;
 
-namespace BackyardWiffle.PitchLab
+namespace PlasticBallLab.PitchLab
 {
     public sealed class PitchLabController : MonoBehaviour
     {
@@ -17,6 +18,11 @@ namespace BackyardWiffle.PitchLab
         private PitchDefinition currentDefinition;
         private Vector2 aimOffset;
         private float power = 1f;
+        private PrototypePitcherRig pitcherRig;
+        private Coroutine deliveryRoutine;
+        private bool isDelivering;
+
+        private const float VisualReleaseDelay = 0.36f;
 
         public event System.Action<GameObject> PitchThrown;
 
@@ -28,6 +34,7 @@ namespace BackyardWiffle.PitchLab
             windField = field;
             aimReticle = reticle;
             currentDefinition = PitchDefinition.For(PitchDefinition.Catalog[selectedPitchIndex]);
+            pitcherRig = FindAnyObjectByType<PrototypePitcherRig>();
             UpdateAimReticle();
         }
 
@@ -89,7 +96,7 @@ namespace BackyardWiffle.PitchLab
             if (Input.GetKeyDown(KeyCode.Alpha1)) SelectPitch(PitchKind.FourSeamFastball);
             if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPitch(PitchKind.Sweeper);
             if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPitch(PitchKind.TwelveSixCurve);
-            if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.WiffleRiser);
+            if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.PlasticRiser);
             if (Input.GetKeyDown(KeyCode.Alpha5)) SelectPitch(PitchKind.SubmarineSlider);
             currentDefinition = PitchDefinition.For(PitchDefinition.Catalog[selectedPitchIndex]);
         }
@@ -112,22 +119,43 @@ namespace BackyardWiffle.PitchLab
 
         public void ThrowPitch()
         {
+            if (isDelivering) return;
+
             if (activeBall != null)
             {
                 Rigidbody previousBody = activeBall.GetComponent<Rigidbody>();
                 previousBody.isKinematic = true;
                 activeBall.GetComponent<Collider>().enabled = false;
-                activeBall.GetComponent<MeshRenderer>().enabled = false;
+                foreach (MeshRenderer renderer in activeBall.GetComponentsInChildren<MeshRenderer>())
+                    renderer.enabled = false;
             }
 
+            PitchDefinition definition = currentDefinition;
+            Vector2 committedAim = aimOffset;
+            float committedPower = power;
+            isDelivering = true;
+            pitcherRig?.PlayDelivery(definition.ReleasePoint);
+            deliveryRoutine = StartCoroutine(ReleasePitchAfterWindup(definition, committedAim, committedPower));
+        }
+
+        private IEnumerator ReleasePitchAfterWindup(PitchDefinition definition, Vector2 committedAim, float committedPower)
+        {
+            yield return new WaitForSeconds(VisualReleaseDelay);
+            ReleasePitch(definition, committedAim, committedPower);
+            isDelivering = false;
+            deliveryRoutine = null;
+        }
+
+        private void ReleasePitch(PitchDefinition definition, Vector2 committedAim, float committedPower)
+        {
             activeBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            activeBall.name = $"{currentDefinition.Name} Ball";
-            Vector3 releasePoint = currentDefinition.ReleasePoint;
+            activeBall.name = $"{definition.Name} Ball";
+            Vector3 releasePoint = definition.ReleasePoint;
             activeBall.transform.position = releasePoint;
             activeBall.transform.localScale = Vector3.one * 0.073f;
             activeBall.transform.rotation = Quaternion.FromToRotation(
                 Vector3.up,
-                currentDefinition.InitialPerforationAxis);
+                definition.InitialPerforationAxis);
 
             Renderer renderer = activeBall.GetComponent<Renderer>();
             renderer.sharedMaterial = PrototypeMaterial.Create(new Color(0.96f, 0.95f, 0.86f));
@@ -140,7 +168,7 @@ namespace BackyardWiffle.PitchLab
             body.maxAngularVelocity = 160f;
 
             AerodynamicBall aerodynamicBall = activeBall.AddComponent<AerodynamicBall>();
-            aerodynamicBall.Configure(windField, currentDefinition.Aerodynamics);
+            aerodynamicBall.Configure(windField, definition.Aerodynamics);
 
             TrailRenderer trail = activeBall.AddComponent<TrailRenderer>();
             trail.time = 20f;
@@ -148,26 +176,26 @@ namespace BackyardWiffle.PitchLab
             trail.endWidth = 0.002f;
             trail.material = PrototypeMaterial.CreateTrail();
             trail.startColor = new Color(
-                currentDefinition.TrailColor.r,
-                currentDefinition.TrailColor.g,
-                currentDefinition.TrailColor.b,
+                definition.TrailColor.r,
+                definition.TrailColor.g,
+                definition.TrailColor.b,
                 0.95f);
             trail.endColor = new Color(
-                currentDefinition.TrailColor.r,
-                currentDefinition.TrailColor.g,
-                currentDefinition.TrailColor.b,
+                definition.TrailColor.r,
+                definition.TrailColor.g,
+                definition.TrailColor.b,
                 0.08f);
 
-            Vector3 playerAim = new Vector3(aimOffset.x, aimOffset.y, 0f);
+            Vector3 playerAim = new Vector3(committedAim.x, committedAim.y, 0f);
             Vector3 aimPoint = TargetPoint + playerAim;
             Vector3 steadyWind = windField != null ? windField.SteadyWind : Vector3.zero;
             body.linearVelocity = PitchTrajectorySolver.SolveInitialVelocity(
-                currentDefinition,
+                definition,
                 releasePoint,
                 aimPoint,
                 steadyWind,
-                power);
-            body.angularVelocity = currentDefinition.Spin;
+                committedPower);
+            body.angularVelocity = definition.Spin;
 
             pitchHistory.Enqueue(activeBall);
             while (pitchHistory.Count > 4)
@@ -192,6 +220,12 @@ namespace BackyardWiffle.PitchLab
 
         public void ResetActivePitch()
         {
+            if (deliveryRoutine != null)
+            {
+                StopCoroutine(deliveryRoutine);
+                deliveryRoutine = null;
+                isDelivering = false;
+            }
             if (activeBall == null) return;
 
             Destroy(activeBall);
@@ -200,6 +234,12 @@ namespace BackyardWiffle.PitchLab
 
         private void ClearPitchHistory()
         {
+            if (deliveryRoutine != null)
+            {
+                StopCoroutine(deliveryRoutine);
+                deliveryRoutine = null;
+                isDelivering = false;
+            }
             while (pitchHistory.Count > 0)
             {
                 Destroy(pitchHistory.Dequeue());
@@ -210,21 +250,20 @@ namespace BackyardWiffle.PitchLab
 
         private void OnGUI()
         {
-            GUI.Box(new Rect(20f, 20f, 450f, 278f), PlayerInputEnabled ? "PITCH LAB — PLAYER" : "PITCH LAB — COMPUTER");
-            GUI.Label(new Rect(40f, 50f, 390f, 22f),
-                $"{currentDefinition.CategoryLabel}  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
-            GUI.Label(new Rect(40f, 72f, 390f, 22f),
-                $"Selected: {currentDefinition.Name}   {currentDefinition.DeliveryLabel}   [ / ] browse");
-            GUI.Label(new Rect(40f, 94f, 390f, 22f), currentDefinition.Description);
-            GUI.Label(new Rect(40f, 116f, 410f, 22f), "Quick: 1 Four-Seam  2 Sweeper  3 12-6  4 Riser  5 Sub Slider");
-            GUI.Label(new Rect(40f, 138f, 380f, 22f), $"Aim: X {aimOffset.x:+0.00;-0.00;0.00}   Y {aimOffset.y:+0.00;-0.00;0.00}   (WASD)");
-            GUI.Label(new Rect(40f, 160f, 380f, 22f), $"Power: {power * 100f:0}%   (Q / E)");
-            GUI.Label(new Rect(40f, 182f, 380f, 22f), "Space: throw   C: clear comparison trails");
-            GUI.Label(new Rect(40f, 204f, 390f, 22f), "Left / Right: crosswind   R: reset wind");
+            Rect panel = new Rect(24f, 22f, 530f, 288f);
+            BackyardHud.Panel(panel, PlayerInputEnabled ? "Player pitching" : "CPU pitching", currentDefinition.Name);
+            BackyardHud.MutedLabel(new Rect(46f, 78f, 480f, 24f),
+                $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
+            BackyardHud.Label(new Rect(46f, 106f, 480f, 26f), currentDefinition.Description);
+            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "[ / ] BROWSE    1–5 QUICK SELECT    SPACE THROW");
+            BackyardHud.Label(new Rect(46f, 166f, 420f, 25f),
+                $"TARGET   X {aimOffset.x:+0.00;-0.00;0.00}    Y {aimOffset.y:+0.00;-0.00;0.00}   ·   WASD");
+            BackyardHud.Label(new Rect(46f, 198f, 210f, 25f), $"POWER  {power * 100f:0}%");
+            BackyardHud.Bar(new Rect(190f, 204f, 300f, 12f), (power - 0.65f) / 0.5f, BackyardHud.Accent);
             string wind = windField != null ? windField.SteadyWind.x.ToString("+0.0;-0.0;0.0") : "0.0";
-            GUI.Label(new Rect(40f, 226f, 330f, 22f),
-                $"Base speed: {currentDefinition.Speed * 2.23694f:0} mph   Crosswind: {wind} m/s");
-            GUI.Label(new Rect(40f, 248f, 390f, 22f), "Reticle is predicted plate crossing; flutter and gusts can miss.");
+            BackyardHud.Metric(new Rect(46f, 228f, 210f, 30f), $"{currentDefinition.Speed * 2.23694f:0} MPH");
+            BackyardHud.Label(new Rect(246f, 231f, 260f, 26f), $"WIND {wind} M/S  ·  ← → / R");
+            BackyardHud.MutedLabel(new Rect(46f, 268f, 465f, 22f), "C CLEAR TRAILS  ·  RETICLE PREDICTS PLATE CROSSING");
         }
     }
 }

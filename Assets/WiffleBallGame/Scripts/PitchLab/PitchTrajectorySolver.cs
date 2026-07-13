@@ -1,7 +1,7 @@
-using BackyardWiffle.Physics;
+using PlasticBallLab.Physics;
 using UnityEngine;
 
-namespace BackyardWiffle.PitchLab
+namespace PlasticBallLab.PitchLab
 {
     public static class PitchTrajectorySolver
     {
