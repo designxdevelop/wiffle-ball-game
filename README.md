@@ -15,9 +15,9 @@ The current playable build provides:
 - Dynamic batter-runners and occupied-base runners who traverse the real first/second/third/home geometry before the authoritative result is applied
 - Shared deterministic batted-ball flight prediction using the live drag, Magnus, spin-decay, steady-wind, contact-point, and wall geometry instead of vacuum-distance labels
 - A four-person wiffle-ball defense: the pitcher plus left, center-rover, and right fielders positioned inside the widened fair-territory lines
-- A compact readable scorebug, staged live-play banners, explicit half-inning cards, first-game onboarding, pause, restart, and final-score flow
+- A compact broadcast-inspired scorebug, staged live-play callouts, contextual batting/pitching strip, first-game onboarding, pause, restart, and final-score flow that remain readable at standard and ultrawide aspect ratios
 - Automatic top/bottom role changes: the player bats as the visitors and pitches against the CPU as the home defense
-- Optional `F2` lab telemetry for pitch selection, aim, power, timing, exit velocity, and launch angle
+- Explicitly opt-in `F2` lab telemetry for pitch selection, aim, power, timing, exit velocity, and launch angle; the default standalone presentation shows only finished game UI
 
 - Five quick-select pitch presets spanning overhand and submarine release slots
 - A custom aerodynamic force model layered on Unity physics

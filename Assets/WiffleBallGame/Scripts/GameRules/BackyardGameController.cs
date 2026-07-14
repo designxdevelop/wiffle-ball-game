@@ -534,44 +534,72 @@ namespace PlasticBallLab.GameRules
 
         private void OnGUI()
         {
-            DrawScoreboard();
-            DrawContextControls();
-            if (Time.unscaledTime < bannerUntil) DrawResultBanner();
-            if (showOnboarding) DrawOnboarding();
-            else if (paused) DrawPauseOverlay();
-            else if (rules.State.GameOver) DrawFinalOverlay();
+            using (BackyardHud.BeginFrame(out Vector2 canvas))
+            {
+                if (showOnboarding)
+                {
+                    DrawOnboarding(canvas);
+                    return;
+                }
+
+                DrawScoreboard();
+                DrawContextControls(canvas);
+                if (Time.unscaledTime < bannerUntil) DrawResultBanner(canvas);
+                if (showLabTelemetry)
+                    BackyardHud.Pill(new Rect(canvas.x * 0.5f - 82f, 28f, 164f, 28f), "LAB VIEW · F2 HIDE", true);
+                if (paused) DrawPauseOverlay(canvas);
+                else if (rules.State.GameOver) DrawFinalOverlay(canvas);
+            }
         }
 
         private void DrawScoreboard()
         {
-            float width = 560f;
-            float x = Screen.width * 0.5f - width * 0.5f;
-            Rect panel = new Rect(x, 18f, width, 138f);
+            Rect panel = new Rect(28f, 28f, 554f, 112f);
+            BackyardHud.SurfacePanel(panel, true);
             string half = rules.State.BattingSide == BattingSide.Visitors ? "TOP" : "BOTTOM";
-            string inning = rules.State.Inning > BackyardGameRules.RegulationInnings ? $"EXTRA {rules.State.Inning}" : $"{half} {rules.State.Inning}";
-            BackyardHud.Panel(panel, $"{inning}  ·  PA {rules.State.PlateAppearance}", "BACKYARD QUICK GAME");
-            BackyardHud.Metric(new Rect(x + 24f, 72f, 220f, 30f), $"YOU  {rules.State.VisitorRuns}");
-            BackyardHud.Metric(new Rect(x + 282f, 72f, 220f, 30f), $"CPU  {rules.State.HomeRuns}");
-            BackyardHud.Label(new Rect(x + 24f, 107f, 220f, 26f), $"COUNT  {rules.State.Balls}–{rules.State.Strikes}");
-            BackyardHud.Label(new Rect(x + 282f, 107f, 160f, 26f), $"OUTS  {rules.State.Outs}/3");
-            DrawBaseDiamond(new Vector2(x + 513f, 132f));
+            string inning = rules.State.Inning > BackyardGameRules.RegulationInnings
+                ? $"EXTRA {rules.State.Inning}"
+                : $"{half} {rules.State.Inning}";
+
+            BackyardHud.Eyebrow(new Rect(48f, 40f, 250f, 18f), $"{inning}  ·  PA {rules.State.PlateAppearance}");
+            BackyardHud.Compact(new Rect(48f, 65f, 62f, 28f), "YOU");
+            BackyardHud.Display(new Rect(112f, 51f, 64f, 52f), rules.State.VisitorRuns.ToString());
+            BackyardHud.Compact(new Rect(190f, 65f, 62f, 28f), "CPU");
+            BackyardHud.Display(new Rect(254f, 51f, 64f, 52f), rules.State.HomeRuns.ToString());
+            BackyardHud.Hairline(new Rect(334f, 45f, 1f, 78f));
+            BackyardHud.Compact(new Rect(354f, 48f, 98f, 20f), "BALLS / STRIKES");
+            BackyardHud.Title(new Rect(354f, 68f, 92f, 34f), $"{rules.State.Balls}–{rules.State.Strikes}");
+            BackyardHud.Compact(new Rect(454f, 48f, 74f, 20f), "OUTS");
+            BackyardHud.Title(new Rect(454f, 68f, 50f, 34f), rules.State.Outs.ToString());
+            DrawBaseDiamond(new Vector2(519f, 91f));
         }
 
-        private void DrawContextControls()
+        private void DrawContextControls(Vector2 canvas)
         {
             if (showOnboarding || paused || rules.State.GameOver) return;
-            float width = 760f;
-            float x = Screen.width * 0.5f - width * 0.5f;
-            float y = Screen.height - 56f;
-            Rect panel = new Rect(x, y, width, 40f);
-            GUI.color = new Color(0f, 0f, 0f, 0.66f);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            string controls = rules.State.BattingSide == BattingSide.Visitors
-                ? "WASD AIM   SPACE/F CONTACT   G POWER   B BUNT"
-                : "MOUSE/WASD AIM   Q/E POWER   1–5 PITCH   SPACE THROW";
-            BackyardHud.Label(new Rect(x + 18f, y + 7f, 610f, 26f), controls);
-            BackyardHud.MutedLabel(new Rect(x + 636f, y + 9f, 110f, 24f), "F2 LAB DATA");
+            float y = canvas.y - 102f;
+            Rect panel = new Rect(28f, y, 720f, 74f);
+            BackyardHud.SurfacePanel(panel);
+            bool playerBats = rules.State.BattingSide == BattingSide.Visitors;
+            if (playerBats)
+            {
+                BackyardHud.Eyebrow(new Rect(48f, y + 13f, 152f, 18f), "You are batting");
+                BackyardHud.Title(new Rect(48f, y + 32f, 190f, 34f), SwingLabel(battingLab.SelectedSwingType));
+                BackyardHud.Pill(new Rect(250f, y + 18f, 112f, 38f), "1 Contact", battingLab.SelectedSwingType == SwingType.Contact);
+                BackyardHud.Pill(new Rect(372f, y + 18f, 106f, 38f), "2 Power", battingLab.SelectedSwingType == SwingType.Power);
+                BackyardHud.Pill(new Rect(488f, y + 18f, 96f, 38f), "3 Bunt", battingLab.SelectedSwingType == SwingType.Bunt);
+                BackyardHud.Compact(new Rect(602f, y + 18f, 122f, 38f), "SPACE / F\nSWING", TextAnchor.MiddleRight);
+            }
+            else
+            {
+                BackyardHud.Eyebrow(new Rect(48f, y + 13f, 152f, 18f), "You are pitching");
+                BackyardHud.Title(new Rect(48f, y + 32f, 270f, 34f), pitchLab.CurrentPitchName);
+                BackyardHud.Compact(new Rect(340f, y + 13f, 112f, 22f), "POWER");
+                BackyardHud.Metric(new Rect(340f, y + 31f, 94f, 30f), $"{pitchLab.CurrentPower * 100f:0}%");
+                BackyardHud.Compact(new Rect(462f, y + 13f, 116f, 22f), "CROSSWIND");
+                BackyardHud.Metric(new Rect(462f, y + 31f, 116f, 30f), pitchLab.SteadyWind.x.ToString("+0.0;-0.0;0.0"));
+                BackyardHud.Compact(new Rect(602f, y + 18f, 122f, 38f), "SPACE\nTHROW", TextAnchor.MiddleRight);
+            }
         }
 
         private void DrawBaseDiamond(Vector2 center)
@@ -589,46 +617,82 @@ namespace PlasticBallLab.GameRules
             GUI.color = previous;
         }
 
-        private void DrawResultBanner()
+        private void DrawResultBanner(Vector2 canvas)
         {
-            float x = Screen.width * 0.5f - 340f;
-            Rect panel = new Rect(x, 170f, 680f, 118f);
+            float x = canvas.x - 628f;
+            Rect panel = new Rect(x, 28f, 600f, 112f);
             BackyardHud.ResultPanel(panel, headline, detail);
         }
 
-        private void DrawOnboarding()
+        private void DrawOnboarding(Vector2 canvas)
         {
-            float x = Screen.width * 0.5f - 380f;
-            float y = Screen.height * 0.5f - 235f;
-            Rect panel = new Rect(x, y, 760f, 470f);
-            BackyardHud.Panel(panel, "A complete three-inning backyard game", "FIRST TO THE PLATE");
-            BackyardHud.Metric(new Rect(x + 32f, y + 76f, 696f, 34f), "YOU BAT TOP · YOU PITCH BOTTOM");
-            BackyardHud.Label(new Rect(x + 32f, y + 122f, 696f, 58f), "Play three fast innings with three outs per side. Ties continue into extras; the home side can walk it off.");
-            BackyardHud.Label(new Rect(x + 32f, y + 190f, 696f, 28f), "BATTING   Aim at the pitch · Space/F contact · G power · B bunt");
-            BackyardHud.Label(new Rect(x + 32f, y + 226f, 696f, 28f), "PITCHING  Mouse/WASD aim · Q/E power · 1–5 pitch · Space throw");
-            BackyardHud.Label(new Rect(x + 32f, y + 264f, 696f, 56f), "LIVE PLAY  Fielders break, catch or pick up, then throw. Runners move automatically along the base paths.");
-            BackyardHud.MutedLabel(new Rect(x + 32f, y + 330f, 696f, 24f), "ESC / P pauses · F2 toggles optional lab telemetry");
-            if (BackyardHud.Button(new Rect(x + 205f, y + 382f, 350f, 46f), "PLAY BALL  [ENTER / SPACE]", true)) StartGame();
+            DrawScrim(canvas, 0.35f);
+            float width = 720f;
+            float height = 510f;
+            float x = Mathf.Max(48f, canvas.x * 0.075f);
+            float y = Mathf.Max(28f, canvas.y * 0.5f - height * 0.5f);
+            Rect panel = new Rect(x, y, width, height);
+            BackyardHud.SurfacePanel(panel, true);
+            BackyardHud.Eyebrow(new Rect(x + 40f, y + 34f, 620f, 20f), "Plastic Ball Lab · Backyard quick game");
+            BackyardHud.Display(new Rect(x + 40f, y + 67f, 640f, 104f), "THREE INNINGS.\nONE YARD.");
+            BackyardHud.Label(new Rect(x + 42f, y + 190f, 620f, 55f), "You bat the top half and pitch the bottom. Ties go to extras; the home side can walk it off.");
+            BackyardHud.Hairline(new Rect(x + 42f, y + 264f, 636f, 1f));
+            BackyardHud.Eyebrow(new Rect(x + 42f, y + 284f, 160f, 20f), "At the plate");
+            BackyardHud.Compact(new Rect(x + 42f, y + 307f, 620f, 24f), "WASD aim   ·   SPACE / F contact   ·   G power   ·   B bunt");
+            BackyardHud.Eyebrow(new Rect(x + 42f, y + 349f, 160f, 20f), "On the mound");
+            BackyardHud.Compact(new Rect(x + 42f, y + 372f, 620f, 24f), "MOUSE / WASD aim   ·   Q / E power   ·   1–5 pitch   ·   SPACE throw");
+            if (BackyardHud.Button(new Rect(x + 42f, y + 426f, 310f, 48f), "PLAY BALL", true)) StartGame();
+            BackyardHud.MutedLabel(new Rect(x + 374f, y + 436f, 286f, 24f), "ENTER / SPACE  ·  ESC pauses");
         }
 
-        private void DrawPauseOverlay()
+        private void DrawPauseOverlay(Vector2 canvas)
         {
-            float x = Screen.width * 0.5f - 210f;
-            float y = Screen.height * 0.5f - 120f;
-            Rect panel = new Rect(x, y, 420f, 240f);
-            BackyardHud.Panel(panel, "The yard is waiting", "PAUSED");
-            if (BackyardHud.Button(new Rect(x + 32f, y + 88f, 356f, 42f), "RESUME  [ESC / P]", true)) SetPaused(false);
-            if (BackyardHud.Button(new Rect(x + 32f, y + 148f, 356f, 42f), "RESTART GAME", false)) RestartGame();
+            DrawScrim(canvas, 0.58f);
+            float x = canvas.x * 0.5f - 240f;
+            float y = canvas.y * 0.5f - 170f;
+            Rect panel = new Rect(x, y, 480f, 340f);
+            BackyardHud.SurfacePanel(panel, true);
+            BackyardHud.Eyebrow(new Rect(x + 36f, y + 30f, 400f, 20f), "The yard is waiting");
+            BackyardHud.Display(new Rect(x + 36f, y + 58f, 400f, 58f), "PAUSED");
+            BackyardHud.MutedLabel(new Rect(x + 36f, y + 125f, 400f, 48f), "Take a breath. The count and runners will be here when you return.");
+            if (BackyardHud.Button(new Rect(x + 36f, y + 196f, 408f, 44f), "RESUME  [ESC / P]", true)) SetPaused(false);
+            if (BackyardHud.Button(new Rect(x + 36f, y + 258f, 408f, 44f), "RESTART GAME", false)) RestartGame();
         }
 
-        private void DrawFinalOverlay()
+        private void DrawFinalOverlay(Vector2 canvas)
         {
-            float x = Screen.width * 0.5f - 230f;
-            float y = Screen.height * 0.5f - 125f;
-            Rect panel = new Rect(x, y, 460f, 250f);
-            BackyardHud.Panel(panel, detail, "GAME COMPLETE");
-            BackyardHud.Metric(new Rect(x + 40f, y + 92f, 380f, 36f), $"YOU {rules.State.VisitorRuns}  ·  CPU {rules.State.HomeRuns}");
-            if (BackyardHud.Button(new Rect(x + 52f, y + 160f, 356f, 44f), "PLAY ANOTHER GAME", true)) RestartGame();
+            DrawScrim(canvas, 0.58f);
+            float x = canvas.x * 0.5f - 290f;
+            float y = canvas.y * 0.5f - 195f;
+            Rect panel = new Rect(x, y, 580f, 390f);
+            BackyardHud.SurfacePanel(panel, true);
+            BackyardHud.Eyebrow(new Rect(x + 42f, y + 34f, 490f, 20f), detail);
+            BackyardHud.Display(new Rect(x + 42f, y + 66f, 490f, 58f), "FINAL");
+            BackyardHud.Hairline(new Rect(x + 42f, y + 142f, 496f, 1f));
+            BackyardHud.Compact(new Rect(x + 42f, y + 166f, 120f, 30f), "YOU");
+            BackyardHud.Display(new Rect(x + 170f, y + 151f, 90f, 58f), rules.State.VisitorRuns.ToString());
+            BackyardHud.Compact(new Rect(x + 306f, y + 166f, 120f, 30f), "CPU");
+            BackyardHud.Display(new Rect(x + 434f, y + 151f, 90f, 58f), rules.State.HomeRuns.ToString());
+            if (BackyardHud.Button(new Rect(x + 42f, y + 266f, 496f, 48f), "PLAY ANOTHER GAME", true)) RestartGame();
+            BackyardHud.MutedLabel(new Rect(x + 42f, y + 330f, 496f, 24f), "Three innings down. The yard is ready for one more.");
+        }
+
+        private static void DrawScrim(Vector2 canvas, float alpha)
+        {
+            Color previous = GUI.color;
+            GUI.color = new Color(0.025f, 0.03f, 0.026f, alpha);
+            GUI.DrawTexture(new Rect(0f, 0f, canvas.x, canvas.y), Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private static string SwingLabel(SwingType swingType)
+        {
+            switch (swingType)
+            {
+                case SwingType.Power: return "POWER SWING";
+                case SwingType.Bunt: return "BUNT";
+                default: return "CONTACT SWING";
+            }
         }
 
         private static string ZoneName(FieldZone zone)

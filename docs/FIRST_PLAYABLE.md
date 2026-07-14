@@ -81,6 +81,6 @@ At least five outside testers complete a session. Continue only if most report t
 
 ## Current implementation slice
 
-The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, full-zone/off-edge pitch aiming and power, forgiving deterministic swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, visible automatic catch/pickup/throw sequences, dynamic basepath runners, a four-person modeled defense inside widened fair territory, extras/walk-offs, a readable scorebug and half-inning flow, contextual onboarding, pause/restart, and optional lab telemetry.
+The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, full-zone/off-edge pitch aiming and power, forgiving deterministic swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, visible automatic catch/pickup/throw sequences, dynamic basepath runners, a four-person modeled defense inside widened fair territory, extras/walk-offs, a responsive broadcast-style scorebug, concise live-play calls, contextual role controls, onboarding, pause/restart/final states, and explicitly opt-in lab telemetry.
 
 The next work is standalone feel validation, automatic-fielding tuning, settings/audio completion, and outside-player usability. Controllable fielding and baserunning, teams/rosters, seasons, and multiplayer remain deferred to later milestones.

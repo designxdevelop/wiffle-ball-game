@@ -120,7 +120,7 @@ Prototype tuning values currently live on components so they can be edited rapid
 
 ## Presentation modes
 
-Normal play shows a compact scorebug, contextual input strip, staged live-play result, explicit top/bottom transition card, onboarding, pause, and final score. The original pitch/contact panels are hidden by default and toggled with `F2` as lab telemetry. This keeps tuning information available without making the player-facing game read like a developer prototype.
+Normal play shows a compact broadcast-inspired scorebug, one contextual batting/pitching strip, and one staged live-play callout. Onboarding, pause, side-change, and final-score states use the same restrained off-black/gold visual system. `BackyardHud` renders these against a stable reference canvas with height-led scaling and a minimum readable scale, preventing shallow ultrawide windows from stretching or colliding fixed-pixel panels. The original pitch/contact panels are hidden by default and toggled with `F2` as explicitly labeled lab telemetry. This keeps tuning information available without making the player-facing game read like a developer prototype.
 
 ## Multiplayer preparation
 
@@ -141,4 +141,5 @@ Unity physics should not be assumed deterministic across machines. A future onli
 - Golden trajectory captures for tuned pitch presets
 - Automated checks for tunneling at supported ball and bat speeds
 - Edit-mode checks for deterministic catch/pickup plans, force-base selection, ball-versus-runner arrival, authoritative runner destinations, simulated wall clearance, direct cove home runs versus bounce-over cove doubles, fair-territory defender placement, batting-assist/timing bounds, continuous contact response, correct spin lift, handed spray mirroring, and angled-camera pitch aim across zone/off-edge targets
+- Edit-mode checks for reference, ultrawide, and very shallow HUD scale behavior
 - Human playtests as the release gate for feel

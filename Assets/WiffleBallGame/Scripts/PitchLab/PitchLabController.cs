@@ -36,6 +36,9 @@ namespace PlasticBallLab.PitchLab
         public GameObject ActiveBall => activeBall;
         public bool LeftHanded => leftHanded;
         public Vector3 SteadyWind => windField != null ? windField.SteadyWind : Vector3.zero;
+        public string CurrentPitchName => string.IsNullOrEmpty(currentDefinition.Name) ? "PITCH" : currentDefinition.Name;
+        public float CurrentPower => power;
+        public Vector2 CurrentAim => aimOffset;
         public bool PlayerInputEnabled { get; set; } = true;
         public bool InputBlocked { get; set; }
         public bool HudVisible { get; set; } = true;
@@ -315,20 +318,22 @@ namespace PlasticBallLab.PitchLab
         private void OnGUI()
         {
             if (!HudVisible) return;
-            Rect panel = new Rect(24f, 22f, 530f, 288f);
-            BackyardHud.Panel(panel, PlayerInputEnabled ? "Player pitching" : "CPU pitching", currentDefinition.Name);
-            BackyardHud.MutedLabel(new Rect(46f, 78f, 480f, 24f),
-                $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {(leftHanded ? "LEFTY" : "RIGHTY")}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
-            BackyardHud.Label(new Rect(46f, 106f, 480f, 26f), currentDefinition.Description);
-            BackyardHud.MutedLabel(new Rect(46f, 137f, 470f, 22f), "MOUSE / WASD AIM    1–5 QUICK    H HAND    SPACE THROW");
-            BackyardHud.Label(new Rect(46f, 166f, 420f, 25f),
-                $"TARGET   X {aimOffset.x:+0.00;-0.00;0.00}    Y {aimOffset.y:+0.00;-0.00;0.00}   ·   WASD");
-            BackyardHud.Label(new Rect(46f, 198f, 210f, 25f), $"POWER  {power * 100f:0}%");
-            BackyardHud.Bar(new Rect(190f, 204f, 300f, 12f), (power - 0.65f) / 0.5f, BackyardHud.Accent);
-            string wind = windField != null ? windField.SteadyWind.x.ToString("+0.0;-0.0;0.0") : "0.0";
-            BackyardHud.Metric(new Rect(46f, 228f, 210f, 30f), $"{currentDefinition.Speed * 2.23694f:0} MPH");
-            BackyardHud.Label(new Rect(246f, 231f, 260f, 26f), $"WIND {wind} M/S  ·  ← → / R");
-            BackyardHud.MutedLabel(new Rect(46f, 268f, 465f, 22f), "C CLEAR TRAILS  ·  RETICLE PREDICTS PLATE CROSSING");
+            using (BackyardHud.BeginFrame(out Vector2 canvas))
+            {
+                Rect panel = new Rect(28f, 130f, 478f, 252f);
+                BackyardHud.Panel(panel, "F2 · Pitch lab telemetry", currentDefinition.Name);
+                BackyardHud.MutedLabel(new Rect(50f, 186f, 434f, 22f),
+                    $"{currentDefinition.CategoryLabel.ToUpperInvariant()}  ·  {(leftHanded ? "LEFTY" : "RIGHTY")}  ·  {currentDefinition.DeliveryLabel.ToUpperInvariant()}  ·  {selectedPitchIndex + 1}/{PitchDefinition.Catalog.Length}");
+                BackyardHud.Label(new Rect(50f, 215f, 434f, 26f), currentDefinition.Description);
+                BackyardHud.Hairline(new Rect(50f, 254f, 412f, 1f));
+                BackyardHud.Compact(new Rect(50f, 267f, 410f, 22f),
+                    $"TARGET  X {aimOffset.x:+0.00;-0.00;0.00}   Y {aimOffset.y:+0.00;-0.00;0.00}");
+                BackyardHud.Compact(new Rect(50f, 298f, 180f, 22f), $"POWER  {power * 100f:0}%");
+                BackyardHud.Bar(new Rect(212f, 305f, 250f, 8f), (power - 0.65f) / 0.5f, BackyardHud.Accent);
+                string wind = windField != null ? windField.SteadyWind.x.ToString("+0.0;-0.0;0.0") : "0.0";
+                BackyardHud.Metric(new Rect(50f, 333f, 160f, 30f), $"{currentDefinition.Speed * 2.23694f:0} MPH");
+                BackyardHud.Compact(new Rect(225f, 337f, 235f, 22f), $"WIND {wind} M/S  ·  ← → / R");
+            }
         }
     }
 }

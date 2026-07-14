@@ -80,6 +80,7 @@ namespace PlasticBallLab.BattingLab
         public bool InputBlocked { get; set; }
         public bool ManualResetEnabled { get; set; } = true;
         public bool HudVisible { get; set; } = true;
+        public SwingType SelectedSwingType => selectedSwingType;
 
         public void Initialize(PitchLabController controller)
         {
@@ -602,33 +603,31 @@ namespace PlasticBallLab.BattingLab
                 GUI.color = previous;
             }
 
-            float panelX = Screen.width - 474f;
-            Rect panel = new Rect(panelX, 22f, 450f, 342f);
-            BackyardHud.Panel(panel, PlayerInputEnabled ? "Player batting" : "CPU batting", "AT THE PLATE");
-            BackyardHud.MutedLabel(new Rect(panelX + 22f, 76f, 405f, 22f),
-                PlayerInputEnabled
-                    ? $"WASD AIM  ·  X {batAimOffset.x:+0.00;-0.00;0.00}  Y {batAimOffset.y:+0.00;-0.00;0.00}"
-                    : "CPU OWNS SWING + AIM");
-            BackyardHud.Label(new Rect(panelX + 22f, 101f, 405f, 24f),
-                $"{(leftHanded ? "LEFT" : "RIGHT")}-HANDED  [H]    ·    SPACE / F SWING");
-
-            DrawSwingTypeButtons(panelX);
-            BackyardHud.MutedLabel(new Rect(panelX + 22f, 176f, 100f, 24f), "TIMING");
-            BackyardHud.Metric(new Rect(panelX + 120f, 170f, 285f, 32f), timingFeedback);
-            BackyardHud.MutedLabel(new Rect(panelX + 22f, 211f, 100f, 24f), "CONTACT");
-            BackyardHud.Metric(new Rect(panelX + 120f, 205f, 285f, 32f), contactFeedback);
-            if (hasResult)
+            using (BackyardHud.BeginFrame(out Vector2 canvas))
             {
-                BackyardHud.Label(new Rect(panelX + 22f, 246f, 190f, 28f), $"EXIT  {lastResult.ExitVelocityMph:0.0} MPH");
-                BackyardHud.Label(new Rect(panelX + 220f, 246f, 190f, 28f), $"LAUNCH  {lastResult.LaunchAngle:+0.0;-0.0;0.0}°");
-                if (lastResult.Excellent)
-                    BackyardHud.Metric(new Rect(panelX + 22f, 275f, 390f, 30f), "BARRELED  ·  WATCH IT FLY");
-            }
+                float panelX = canvas.x - 506f;
+                Rect panel = new Rect(panelX, 130f, 478f, 252f);
+                BackyardHud.Panel(panel, "F2 · Batting lab telemetry", "CONTACT READOUT");
+                BackyardHud.MutedLabel(new Rect(panelX + 22f, 186f, 430f, 22f),
+                    PlayerInputEnabled
+                        ? $"AIM  X {batAimOffset.x:+0.00;-0.00;0.00}  Y {batAimOffset.y:+0.00;-0.00;0.00}  ·  {(leftHanded ? "LEFT" : "RIGHT")}-HANDED"
+                        : "CPU OWNS SWING + AIM");
+                BackyardHud.Hairline(new Rect(panelX + 22f, 218f, 434f, 1f));
+                BackyardHud.Compact(new Rect(panelX + 22f, 230f, 94f, 24f), "TIMING");
+                BackyardHud.Metric(new Rect(panelX + 120f, 225f, 320f, 32f), timingFeedback);
+                BackyardHud.Compact(new Rect(panelX + 22f, 266f, 94f, 24f), "CONTACT");
+                BackyardHud.Metric(new Rect(panelX + 120f, 261f, 320f, 32f), contactFeedback);
+                if (hasResult)
+                {
+                    BackyardHud.Label(new Rect(panelX + 22f, 306f, 205f, 28f), $"EXIT  {lastResult.ExitVelocityMph:0.0} MPH");
+                    BackyardHud.Label(new Rect(panelX + 240f, 306f, 210f, 28f), $"LAUNCH  {lastResult.LaunchAngle:+0.0;-0.0;0.0}°");
+                    if (lastResult.Excellent)
+                        BackyardHud.Eyebrow(new Rect(panelX + 22f, 344f, 390f, 22f), "Barreled · watch it fly");
+                }
 
-            if (ManualResetEnabled
-                && BackyardHud.Button(new Rect(panelX + 250f, 305f, 178f, 34f), "RESET  [ENTER]", false))
-            {
-                ResetAtBat();
+                if (ManualResetEnabled
+                    && BackyardHud.Button(new Rect(panelX + 278f, 338f, 178f, 30f), "RESET  [ENTER]", false))
+                    ResetAtBat();
             }
         }
 

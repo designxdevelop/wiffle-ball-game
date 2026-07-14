@@ -38,6 +38,7 @@ Automatic play should still look like a play. A fair ball creates a visible chai
 - Late-afternoon sunlight, summer weather, porch lights, scuffed equipment, and handmade signage
 - Stylized people with grounded materials and animation
 - Big readable pitch movement and contact feedback
+- Compact broadcast-style game information that leaves the backyard and live play visually dominant
 - Humor emerging from characters and field quirks rather than constant jokes
 
 ## Intended audience
