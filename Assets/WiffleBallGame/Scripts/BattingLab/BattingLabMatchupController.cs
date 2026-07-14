@@ -13,7 +13,7 @@ namespace PlasticBallLab.BattingLab
             Pitcher
         }
 
-        private static readonly PitchKind[] ComputerPitchMix =
+        private PitchKind[] computerPitchMix =
         {
             PitchKind.FourSeamFastball,
             PitchKind.Sweeper,
@@ -39,6 +39,12 @@ namespace PlasticBallLab.BattingLab
 
         public bool InputBlocked { get; set; }
         public bool PlayerIsBatting => controlledSide == ControlledSide.Batter;
+
+        public void SetComputerPitchRepertoire(PitchKind[] repertoire)
+        {
+            if (repertoire == null || repertoire.Length == 0) return;
+            computerPitchMix = (PitchKind[])repertoire.Clone();
+        }
 
         public void Initialize(
             PitchLabController pitchController,
@@ -181,7 +187,7 @@ namespace PlasticBallLab.BattingLab
         {
             yield return new WaitForSecondsRealtime(0.85f);
             while (InputBlocked) yield return null;
-            PitchKind pitch = ComputerPitchMix[Random.Range(0, ComputerPitchMix.Length)];
+            PitchKind pitch = computerPitchMix[Random.Range(0, computerPitchMix.Length)];
             bool intendsStrike = Random.value < 0.68f;
             Vector2 intendedAim = intendsStrike
                 ? new Vector2(Random.Range(-0.38f, 0.38f), Random.Range(-0.38f, 0.38f))

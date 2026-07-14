@@ -11,7 +11,7 @@ The current playable build provides:
 - A three-inning quick game with three outs per side, extra innings, and walk-off endings
 - Authoritative balls, strikes, two-strike fouls, strikeouts, walks, outs, runs, and plate-appearance transitions
 - Deterministic fair/foul and field-zone resolution for groundouts, flyouts, singles, doubles, triples, direct wall-clearing home runs, and a right-field cove double only after a fair-territory bounce hops the wall
-- Visible automatic plays: fielders break to intercept, secure an air catch or ground pickup, and throw toward the correct force/return base
+- Visible automatic plays: fielders react, accelerate through a bounded pursuit range, secure only attainable air catches or ground pickups, and throw toward the correct force/return base
 - Dynamic batter-runners and occupied-base runners who traverse the real first/second/third/home geometry before the authoritative result is applied
 - Shared deterministic batted-ball flight prediction using the live drag, Magnus, spin-decay, steady-wind, contact-point, and wall geometry instead of vacuum-distance labels
 - A four-person wiffle-ball defense: the pitcher plus left, center-rover, and right fielders positioned inside the widened fair-territory lines
@@ -22,6 +22,9 @@ The current playable build provides:
 - Five quick-select pitch presets spanning overhand and submarine release slots
 - A custom aerodynamic force model layered on Unity physics
 - Predictive targeting that compensates for each pitch's break, drag, steady wind, and selected power
+- A timing-based pitching power pulse: throw input locks the visible meter instead of letting the pitcher dial power up or down
+- Visible yard wind chosen automatically for each game and shifted between half-innings rather than controlled by the pitcher
+- Separate seeded six-pitch repertoires for the user and CPU pitcher, both visible in the role HUD and both guaranteed to include at least one fastball
 - Pitch-specific release slots, including a low Tyler Rogers-inspired submarine delivery for the plastic riser
 - A Rogers-inspired submarine slider that sweeps glove-side and resists drop from the same low slot
 - Wind and gust simulation
@@ -52,10 +55,9 @@ Controls:
 | Input | Action |
 | --- | --- |
 | `[` / `]` | Browse the complete pitch catalog |
-| `1`–`5` | Quick-select four-seam, sweeper, 12–6 curve, plastic riser, or submarine slider |
+| `1`–`6` | Select one of the current pitcher's six visible, game-randomized repertoire slots; every set includes a fastball |
 | Mouse or `W` / `A` / `S` / `D` | Aim the pitch across the zone and off its edges; mouse/WASD also aim the bat |
-| `Q` / `E` | Decrease or increase pitch power |
-| `Space` | Throw a pitch or contact swing, depending on the controlled side |
+| `Space` | Lock the pulsing pitch-power meter and throw, or contact swing, depending on the controlled side |
 | `1` / `2` / `3` | Select contact, power, or bunt while batting |
 | `F` / left click | Contact swing while batting |
 | `G` / right click | Power swing |
@@ -64,9 +66,9 @@ Controls:
 | `Enter` / `Space` | Start from onboarding |
 | `Esc` / `P` | Pause or resume |
 | `F2` | Toggle detailed Pitch/Batting Lab telemetry |
-| `Left` / `Right` | Change crosswind |
-| `R` | Reset wind |
 | `C` | Clear retained comparison trails |
+
+The quick game's visible yard wind is set automatically and shifts between half-innings. Pitchers read and adapt to it; they do not control it.
 
 ## Opening the project
 
@@ -91,7 +93,7 @@ The scene is generated on the first successful Unity import by `PitchLabProjectS
 6. Follow the opening card. You bat in the top half and pitch in the bottom half of each inning.
 7. Press `F2` when you want detailed lab readouts for tuning or diagnosis.
 
-Try the same pitch several times with different crosswinds, then compare its trail with the other pitch families. Exit Play mode before editing the scene.
+Try the same pitch across changing half-inning wind conditions, then compare its trail with the other pitch families. Exit Play mode before editing the scene.
 
 ### As a standalone Mac app
 

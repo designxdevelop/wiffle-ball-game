@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using PlasticBallLab.BattingLab;
 using PlasticBallLab.GameRules;
+using PlasticBallLab.PitchLab;
 using UnityEngine;
 
 namespace PlasticBallLab.Tests.EditMode
@@ -144,14 +145,14 @@ namespace PlasticBallLab.Tests.EditMode
             BattingContactResult playableGrounder = new BattingContactResult(
                 SwingTiming.Perfect,
                 ContactQuality.Topped,
-                new Vector3(0f, 1f, -13.4f),
+                new Vector3(0f, 1f, -22.4f),
                 4f,
-                30f,
+                50f,
                 false);
             BattingContactResult deepGrounder = new BattingContactResult(
                 SwingTiming.Perfect,
                 ContactQuality.Topped,
-                new Vector3(0f, 2f, -35.8f),
+                new Vector3(10f, 2f, -34f),
                 3f,
                 80f,
                 false);
@@ -164,7 +165,7 @@ namespace PlasticBallLab.Tests.EditMode
             Assert.That(defenseWins.AutomaticPlay.ThrowTarget, Is.EqualTo(ForceBase.First));
             Assert.That(defenseWins.AutomaticPlay.BallWinsRace, Is.True);
             Assert.That(defenseWins.AutomaticPlay.BallArrivalTime, Is.LessThan(defenseWins.AutomaticPlay.RunnerArrivalTime));
-            Assert.That(runnerWins.Result, Is.EqualTo(PlateResult.Single));
+            Assert.That(runnerWins.Result, Is.EqualTo(PlateResult.Double));
             Assert.That(runnerWins.AutomaticPlay.BallWinsRace, Is.False);
             Assert.That(runnerWins.AutomaticPlay.BallArrivalTime, Is.GreaterThanOrEqualTo(runnerWins.AutomaticPlay.RunnerArrivalTime - 0.03f));
         }
@@ -175,9 +176,9 @@ namespace PlasticBallLab.Tests.EditMode
             BattingContactResult contact = new BattingContactResult(
                 SwingTiming.Perfect,
                 ContactQuality.Topped,
-                new Vector3(0f, 1f, -13.4f),
-                4f,
-                30f,
+                new Vector3(0f, 2f, -35.8f),
+                3f,
+                80f,
                 false);
 
             PlayOutcome outcome = AutomaticFieldResolver.Resolve(contact, true);
@@ -193,9 +194,9 @@ namespace PlasticBallLab.Tests.EditMode
             BattingContactResult contact = new BattingContactResult(
                 SwingTiming.Perfect,
                 ContactQuality.DeepFly,
-                new Vector3(0f, 10f, -13f),
-                38f,
-                37f,
+                new Vector3(0f, 11f, -17f),
+                33f,
+                45f,
                 false);
 
             PlayOutcome outcome = AutomaticFieldResolver.Resolve(contact);
@@ -263,6 +264,29 @@ namespace PlasticBallLab.Tests.EditMode
             Assert.That(BackyardFieldGeometry.PoolMaximumX, Is.LessThan(0f));
             Assert.That(BackyardFieldGeometry.ThirdBase.x, Is.GreaterThan(0f));
             Assert.That(BackyardFieldGeometry.LeftFielder.x, Is.GreaterThan(0f));
+        }
+
+        [TestCase(0.0, -2.4f)]
+        [TestCase(0.5, 0.35f)]
+        [TestCase(1.0, 2.4f)]
+        public void AutomaticGameWindStaysBoundedAndAvoidsUnreadableCalm(double unit, float expected)
+        {
+            Assert.That(BackyardGameController.CrosswindFromUnit(unit), Is.EqualTo(expected).Within(0.001f));
+        }
+
+        [Test]
+        public void SeededQuickGameRepertoireHasSixUniqueVisibleSlots()
+        {
+            PitchKind[] first = BackyardGameController.GeneratePitchRepertoire(4242);
+            PitchKind[] second = BackyardGameController.GeneratePitchRepertoire(4242);
+
+            Assert.That(first, Has.Length.EqualTo(6));
+            Assert.That(new System.Collections.Generic.HashSet<PitchKind>(first).Count, Is.EqualTo(6));
+            Assert.That(second, Is.EqualTo(first));
+            Assert.That(System.Array.Exists(first, BackyardGameController.IsFastball), Is.True);
+            PitchKind[] cpu = BackyardGameController.GeneratePitchRepertoire(7878);
+            Assert.That(System.Array.Exists(cpu, BackyardGameController.IsFastball), Is.True);
+            Assert.That(BackyardGameController.RepertoiresMatch(first, cpu), Is.False);
         }
 
         private static void RetireSide(BackyardGameRules rules)

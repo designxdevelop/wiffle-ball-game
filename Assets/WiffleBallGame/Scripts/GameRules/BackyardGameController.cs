@@ -31,6 +31,14 @@ namespace PlasticBallLab.GameRules
         private AutomaticFielderVisual rightFielder;
         private AutomaticFielderVisual pitcherFielder;
         private RightFieldCoveVisual rightFieldCove;
+        private System.Random windRandom;
+        private Vector3 windShiftStart;
+        private Vector3 windShiftTarget;
+        private float windShiftStartedAt;
+        private bool windShifting;
+        private const float WindShiftDuration = 2.35f;
+        private const float SideTransitionDuration = 1.65f;
+        private PitchKind[] cpuRepertoire;
 
         public void Initialize(
             PitchLabController pitchController,
@@ -44,6 +52,8 @@ namespace PlasticBallLab.GameRules
             battingLab.ContactResolved += OnContactResolved;
             battingLab.ContactPresentationCompleted += OnContactPresentationCompleted;
             battingLab.ManualResetEnabled = false;
+            pitchLab.WindInputEnabled = false;
+            pitchLab.PowerPulseEnabled = true;
             SetLabTelemetry(false);
             CreateAutomaticDefense();
             CreateRunnerMarkers();
@@ -64,6 +74,7 @@ namespace PlasticBallLab.GameRules
 
         private void Update()
         {
+            UpdateGameWind();
             if (showOnboarding)
             {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)) StartGame();
@@ -141,7 +152,10 @@ namespace PlasticBallLab.GameRules
             float sequenceStart = Time.unscaledTime;
             if (fielder != null && plan.Security != BallSecurity.None)
             {
-                fielder.BreakToward(plan.InterceptPoint, Mathf.Max(0.2f, plan.SecureTime));
+                float pursuitTime = plan.FielderArrivalTime > 0f
+                    ? plan.FielderArrivalTime
+                    : plan.SecureTime;
+                fielder.BreakToward(plan.InterceptPoint, Mathf.Max(0.2f, pursuitTime));
                 yield return WaitUntilPlayTime(sequenceStart, plan.SecureTime);
                 bool airCatch = plan.Security == BallSecurity.AirCatch;
                 fielder.SecureBall(airCatch);
@@ -228,8 +242,9 @@ namespace PlasticBallLab.GameRules
                 detail = playerPitches
                     ? "Side retired. Take the mound and get three outs."
                     : "Side retired. Grab a bat and start the next inning.";
-                bannerUntil = Time.unscaledTime + 2.8f;
-                yield return new WaitForSecondsRealtime(2.8f);
+                bannerUntil = Time.unscaledTime + SideTransitionDuration;
+                BeginWindShift();
+                yield return new WaitForSecondsRealtime(SideTransitionDuration);
                 battingLab.SetBatterVisible(true);
                 matchup.SetGameRole(rules.State.BattingSide == BattingSide.Visitors);
                 resolvingPlay = false;
@@ -260,6 +275,20 @@ namespace PlasticBallLab.GameRules
             waitingForContactPresentation = false;
             battingLab.SetBatterVisible(true);
             rules.ResetGame();
+            int windSeed = unchecked(System.Environment.TickCount ^ (int)System.DateTime.UtcNow.Ticks);
+            windRandom = new System.Random(windSeed);
+            PitchKind[] playerRepertoire = GeneratePitchRepertoire(windSeed ^ 0x51f2a9);
+            cpuRepertoire = GeneratePitchRepertoire(windSeed ^ 0x2ba7d3);
+            if (RepertoiresMatch(playerRepertoire, cpuRepertoire))
+            {
+                PitchKind temporary = cpuRepertoire[0];
+                cpuRepertoire[0] = cpuRepertoire[1];
+                cpuRepertoire[1] = temporary;
+            }
+            pitchLab.SetQuickRepertoire(playerRepertoire);
+            matchup.SetComputerPitchRepertoire(cpuRepertoire);
+            windShifting = false;
+            pitchLab.SetSteadyWind(new Vector3(NextCrosswind(), 0f, 0f));
             showOnboarding = true;
             headline = "WELCOME TO THE YARD";
             detail = "Three innings. Three outs per side.";
@@ -288,6 +317,85 @@ namespace PlasticBallLab.GameRules
             showLabTelemetry = visible;
             pitchLab.HudVisible = visible;
             battingLab.HudVisible = visible;
+        }
+
+        private void BeginWindShift()
+        {
+            windShiftStart = pitchLab.SteadyWind;
+            float next = NextCrosswind();
+            for (int attempt = 0; attempt < 4 && Mathf.Abs(next - windShiftStart.x) < 0.65f; attempt++)
+                next = NextCrosswind();
+            windShiftTarget = new Vector3(next, 0f, 0f);
+            windShiftStartedAt = Time.unscaledTime;
+            windShifting = true;
+        }
+
+        private void UpdateGameWind()
+        {
+            if (!windShifting || pitchLab == null) return;
+            float progress = Mathf.Clamp01((Time.unscaledTime - windShiftStartedAt) / WindShiftDuration);
+            float eased = progress * progress * (3f - 2f * progress);
+            pitchLab.SetSteadyWind(Vector3.Lerp(windShiftStart, windShiftTarget, eased));
+            if (progress >= 1f) windShifting = false;
+        }
+
+        private float NextCrosswind()
+        {
+            if (windRandom == null) windRandom = new System.Random(1);
+            return CrosswindFromUnit(windRandom.NextDouble());
+        }
+
+        public static float CrosswindFromUnit(double unit)
+        {
+            float wind = Mathf.Lerp(-2.4f, 2.4f, Mathf.Clamp01((float)unit));
+            if (Mathf.Abs(wind) < 0.35f) wind = wind < 0f ? -0.35f : 0.35f;
+            return wind;
+        }
+
+        public static PitchKind[] GeneratePitchRepertoire(int seed)
+        {
+            PitchKind[] catalog = (PitchKind[])PitchDefinition.Catalog.Clone();
+            System.Random random = new System.Random(seed);
+            for (int index = catalog.Length - 1; index > 0; index--)
+            {
+                int swap = random.Next(index + 1);
+                PitchKind temporary = catalog[index];
+                catalog[index] = catalog[swap];
+                catalog[swap] = temporary;
+            }
+            PitchKind[] repertoire = new PitchKind[6];
+            System.Array.Copy(catalog, repertoire, repertoire.Length);
+            bool hasFastball = false;
+            for (int index = 0; index < repertoire.Length; index++)
+                hasFastball |= IsFastball(repertoire[index]);
+            if (!hasFastball)
+            {
+                PitchKind[] fastballs =
+                {
+                    PitchKind.FourSeamFastball,
+                    PitchKind.TwoSeamFastball,
+                    PitchKind.Sinker,
+                    PitchKind.Cutter
+                };
+                repertoire[repertoire.Length - 1] = fastballs[random.Next(fastballs.Length)];
+            }
+            return repertoire;
+        }
+
+        public static bool IsFastball(PitchKind kind)
+        {
+            return kind == PitchKind.FourSeamFastball
+                || kind == PitchKind.TwoSeamFastball
+                || kind == PitchKind.Sinker
+                || kind == PitchKind.Cutter;
+        }
+
+        public static bool RepertoiresMatch(PitchKind[] first, PitchKind[] second)
+        {
+            if (first == null || second == null || first.Length != second.Length) return false;
+            for (int index = 0; index < first.Length; index++)
+                if (first[index] != second[index]) return false;
+            return true;
         }
 
         private void CreateAutomaticDefense()
@@ -577,10 +685,10 @@ namespace PlasticBallLab.GameRules
         private void DrawContextControls(Vector2 canvas)
         {
             if (showOnboarding || paused || rules.State.GameOver) return;
-            float y = canvas.y - 102f;
-            Rect panel = new Rect(28f, y, 720f, 74f);
-            BackyardHud.SurfacePanel(panel);
             bool playerBats = rules.State.BattingSide == BattingSide.Visitors;
+            float y = canvas.y - 138f;
+            Rect panel = new Rect(28f, y, 1420f, 110f);
+            BackyardHud.SurfacePanel(panel);
             if (playerBats)
             {
                 BackyardHud.Eyebrow(new Rect(48f, y + 13f, 152f, 18f), "You are batting");
@@ -589,16 +697,29 @@ namespace PlasticBallLab.GameRules
                 BackyardHud.Pill(new Rect(372f, y + 18f, 106f, 38f), "2 Power", battingLab.SelectedSwingType == SwingType.Power);
                 BackyardHud.Pill(new Rect(488f, y + 18f, 96f, 38f), "3 Bunt", battingLab.SelectedSwingType == SwingType.Bunt);
                 BackyardHud.Compact(new Rect(602f, y + 18f, 122f, 38f), "SPACE / F\nSWING", TextAnchor.MiddleRight);
+                BackyardHud.Eyebrow(new Rect(760f, y + 13f, 240f, 18f), "CPU pitcher's repertoire");
+                for (int slot = 0; cpuRepertoire != null && slot < cpuRepertoire.Length; slot++)
+                {
+                    Rect pitchRect = new Rect(170f + slot * 202f, y + 70f, 190f, 28f);
+                    BackyardHud.Pill(pitchRect, PitchDefinition.For(cpuRepertoire[slot]).Name);
+                }
             }
             else
             {
-                BackyardHud.Eyebrow(new Rect(48f, y + 13f, 152f, 18f), "You are pitching");
-                BackyardHud.Title(new Rect(48f, y + 32f, 270f, 34f), pitchLab.CurrentPitchName);
-                BackyardHud.Compact(new Rect(340f, y + 13f, 112f, 22f), "POWER");
-                BackyardHud.Metric(new Rect(340f, y + 31f, 94f, 30f), $"{pitchLab.CurrentPower * 100f:0}%");
-                BackyardHud.Compact(new Rect(462f, y + 13f, 116f, 22f), "CROSSWIND");
-                BackyardHud.Metric(new Rect(462f, y + 31f, 116f, 30f), pitchLab.SteadyWind.x.ToString("+0.0;-0.0;0.0"));
-                BackyardHud.Compact(new Rect(602f, y + 18f, 122f, 38f), "SPACE\nTHROW", TextAnchor.MiddleRight);
+                BackyardHud.Eyebrow(new Rect(48f, y + 13f, 250f, 18f), "You are pitching · six-pitch repertoire");
+                BackyardHud.Title(new Rect(48f, y + 34f, 270f, 34f), $"{pitchLab.CurrentRepertoireSlot} · {pitchLab.CurrentPitchName}");
+                BackyardHud.Compact(new Rect(1020f, y + 13f, 112f, 22f), "PULSE POWER");
+                float pulse = Mathf.InverseLerp(0.65f, 1.15f, pitchLab.CurrentPower);
+                BackyardHud.Bar(new Rect(1020f, y + 39f, 94f, 10f), pulse, BackyardHud.Accent);
+                BackyardHud.Compact(new Rect(1020f, y + 48f, 94f, 16f), $"{pitchLab.CurrentPower * 100f:0}%", TextAnchor.MiddleRight);
+                BackyardHud.Compact(new Rect(1140f, y + 13f, 116f, 22f), "YARD WIND");
+                BackyardHud.Metric(new Rect(1140f, y + 31f, 116f, 30f), pitchLab.SteadyWind.x.ToString("+0.0;-0.0;0.0"));
+                BackyardHud.Compact(new Rect(1290f, y + 18f, 122f, 38f), "SPACE\nTHROW", TextAnchor.MiddleRight);
+                for (int slot = 0; slot < pitchLab.RepertoireCount; slot++)
+                {
+                    Rect pitchRect = new Rect(340f + slot * 168f, y + 70f, 158f, 28f);
+                    BackyardHud.Pill(pitchRect, $"{slot + 1} {pitchLab.RepertoireName(slot)}", pitchLab.CurrentRepertoireSlot == slot + 1);
+                }
             }
         }
 
@@ -640,7 +761,7 @@ namespace PlasticBallLab.GameRules
             BackyardHud.Eyebrow(new Rect(x + 42f, y + 284f, 160f, 20f), "At the plate");
             BackyardHud.Compact(new Rect(x + 42f, y + 307f, 620f, 24f), "WASD aim   ·   SPACE / F contact   ·   G power   ·   B bunt");
             BackyardHud.Eyebrow(new Rect(x + 42f, y + 349f, 160f, 20f), "On the mound");
-            BackyardHud.Compact(new Rect(x + 42f, y + 372f, 620f, 24f), "MOUSE / WASD aim   ·   Q / E power   ·   1–5 pitch   ·   SPACE throw");
+            BackyardHud.Compact(new Rect(x + 42f, y + 372f, 620f, 24f), "MOUSE / WASD aim   ·   1–6 repertoire   ·   SPACE locks pulse + throws");
             if (BackyardHud.Button(new Rect(x + 42f, y + 426f, 310f, 48f), "PLAY BALL", true)) StartGame();
             BackyardHud.MutedLabel(new Rect(x + 374f, y + 436f, 286f, 24f), "ENTER / SPACE  ·  ESC pauses");
         }

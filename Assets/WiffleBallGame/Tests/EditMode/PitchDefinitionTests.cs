@@ -8,6 +8,19 @@ namespace PlasticBallLab.Tests.EditMode
 {
     public sealed class PitchDefinitionTests
     {
+        [Test]
+        public void PitchPowerPulseStaysInsideSupportedPhysicsRange()
+        {
+            for (float time = 0f; time <= 8f; time += 0.031f)
+            {
+                float power = PitchLabController.PulsePowerAtTime(time);
+                Assert.That(power, Is.InRange(0.65f, 1.15f));
+            }
+
+            Assert.That(PitchLabController.PulsePowerAtTime(0f), Is.EqualTo(0.65f).Within(0.001f));
+            Assert.That(PitchLabController.PulsePowerAtTime(1f / PitchLabController.PowerPulseRate), Is.EqualTo(1.15f).Within(0.001f));
+        }
+
         private static Vector3 ForceFor(PitchKind kind, Vector3 turbulence)
         {
             PitchDefinition pitch = PitchDefinition.For(kind);

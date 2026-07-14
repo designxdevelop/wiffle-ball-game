@@ -9,9 +9,10 @@ namespace PlasticBallLab.GameRules
         private Transform model;
         private Vector3 home;
         private Vector3 target;
+        private Vector3 pursuitStart;
         private bool running;
         private float runAge;
-        private float moveSpeed = 5.8f;
+        private float arrivalTime;
 
         public void Initialize(string displayName, Vector3 homePosition)
         {
@@ -34,7 +35,8 @@ namespace PlasticBallLab.GameRules
         {
             target = landingPoint;
             target.y = home.y;
-            moveSpeed = Vector3.Distance(transform.position, target) / Mathf.Max(0.18f, arrivalTime);
+            pursuitStart = transform.position;
+            this.arrivalTime = Mathf.Max(AutomaticFieldResolver.FielderReactionSeconds + 0.18f, arrivalTime);
             running = true;
             runAge = 0f;
         }
@@ -67,6 +69,15 @@ namespace PlasticBallLab.GameRules
         {
             if (!running) return;
             runAge += Time.deltaTime;
+            Vector3 facing = target - pursuitStart;
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 0.001f)
+                transform.rotation = Quaternion.Slerp(
+                    transform.rotation,
+                    Quaternion.LookRotation(facing.normalized, Vector3.up),
+                    1f - Mathf.Exp(-10f * Time.deltaTime));
+
+            if (runAge < AutomaticFieldResolver.FielderReactionSeconds) return;
             Vector3 delta = target - transform.position;
             if (delta.sqrMagnitude < 0.04f)
             {
@@ -75,14 +86,13 @@ namespace PlasticBallLab.GameRules
                 return;
             }
 
-            Vector3 direction = delta.normalized;
-            transform.position = Vector3.MoveTowards(transform.position, target, moveSpeed * Time.deltaTime);
-            transform.rotation = Quaternion.Slerp(
-                transform.rotation,
-                Quaternion.LookRotation(direction, Vector3.up),
-                1f - Mathf.Exp(-10f * Time.deltaTime));
+            float movementDuration = Mathf.Max(0.18f, arrivalTime - AutomaticFieldResolver.FielderReactionSeconds);
+            float progress = Mathf.Clamp01((runAge - AutomaticFieldResolver.FielderReactionSeconds) / movementDuration);
+            float eased = progress * progress * (3f - 2f * progress);
+            transform.position = Vector3.Lerp(pursuitStart, target, eased);
             if (model != null)
                 model.localPosition = Vector3.up * (Mathf.Abs(Mathf.Sin(runAge * 10f)) * 0.055f);
+            if (progress >= 1f) running = false;
         }
     }
 

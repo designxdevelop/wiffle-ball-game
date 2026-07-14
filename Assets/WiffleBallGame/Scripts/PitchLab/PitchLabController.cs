@@ -28,8 +28,10 @@ namespace PlasticBallLab.PitchLab
         private bool leftHanded;
         private Camera labCamera;
         private Vector3 previousMousePosition;
+        private PitchKind[] quickRepertoire;
 
         private const float VisualReleaseDelay = 0.36f;
+        public const float PowerPulseRate = 1.15f;
 
         public event System.Action<GameObject> PitchThrown;
 
@@ -38,10 +40,43 @@ namespace PlasticBallLab.PitchLab
         public Vector3 SteadyWind => windField != null ? windField.SteadyWind : Vector3.zero;
         public string CurrentPitchName => string.IsNullOrEmpty(currentDefinition.Name) ? "PITCH" : currentDefinition.Name;
         public float CurrentPower => power;
+        public int RepertoireCount => quickRepertoire?.Length ?? 0;
+        public int CurrentRepertoireSlot
+        {
+            get
+            {
+                if (quickRepertoire == null) return 0;
+                PitchKind selected = PitchDefinition.Catalog[selectedPitchIndex];
+                int slot = System.Array.IndexOf(quickRepertoire, selected);
+                return slot >= 0 ? slot + 1 : 0;
+            }
+        }
         public Vector2 CurrentAim => aimOffset;
         public bool PlayerInputEnabled { get; set; } = true;
         public bool InputBlocked { get; set; }
         public bool HudVisible { get; set; } = true;
+        public bool WindInputEnabled { get; set; } = true;
+        public bool PowerPulseEnabled { get; set; }
+
+        public void SetSteadyWind(Vector3 wind)
+        {
+            if (windField != null) windField.SteadyWind = wind;
+        }
+
+        public void SetQuickRepertoire(PitchKind[] repertoire)
+        {
+            if (repertoire == null || repertoire.Length != 6)
+                throw new System.ArgumentException("Quick-game repertoire must contain six pitches.", nameof(repertoire));
+            quickRepertoire = (PitchKind[])repertoire.Clone();
+            SelectPitch(quickRepertoire[0]);
+            RefreshCurrentDefinition();
+        }
+
+        public string RepertoireName(int slot)
+        {
+            if (quickRepertoire == null || slot < 0 || slot >= quickRepertoire.Length) return string.Empty;
+            return PitchDefinition.For(quickRepertoire[slot]).Name;
+        }
 
         public void Initialize(WindField field, Transform reticle)
         {
@@ -62,7 +97,7 @@ namespace PlasticBallLab.PitchLab
                 HandlePitchSelection();
                 HandleAimAndPowerInput();
                 HandleMouseAimInput();
-                HandleWindInput();
+                if (WindInputEnabled) HandleWindInput();
 
                 if (Input.GetKeyDown(KeyCode.H) && !isDelivering)
                 {
@@ -90,9 +125,23 @@ namespace PlasticBallLab.PitchLab
             aimOffset += aimInput * (1.1f * Time.deltaTime);
             aimOffset = ClampAim(aimOffset);
 
-            float powerInput = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
-            power = Mathf.Clamp(power + powerInput * (0.35f * Time.deltaTime), 0.65f, 1.15f);
+            if (PowerPulseEnabled)
+            {
+                if (!isDelivering) power = PulsePowerAtTime(Time.unscaledTime);
+            }
+            else
+            {
+                float powerInput = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
+                power = Mathf.Clamp(power + powerInput * (0.35f * Time.deltaTime), 0.65f, 1.15f);
+            }
             UpdateAimReticle();
+        }
+
+        public static float PulsePowerAtTime(float time)
+        {
+            float phase = Mathf.PingPong(Mathf.Max(0f, time) * PowerPulseRate, 1f);
+            float eased = phase * phase * (3f - 2f * phase);
+            return Mathf.Lerp(0.65f, 1.15f, eased);
         }
 
         private void HandleMouseAimInput()
@@ -136,21 +185,28 @@ namespace PlasticBallLab.PitchLab
 
         private void HandlePitchSelection()
         {
-            if (Input.GetKeyDown(KeyCode.LeftBracket))
+            if (quickRepertoire != null)
             {
-                selectedPitchIndex = (selectedPitchIndex - 1 + PitchDefinition.Catalog.Length)
-                    % PitchDefinition.Catalog.Length;
+                int slot = Mathf.Max(0, CurrentRepertoireSlot - 1);
+                if (Input.GetKeyDown(KeyCode.LeftBracket)) slot = (slot - 1 + quickRepertoire.Length) % quickRepertoire.Length;
+                if (Input.GetKeyDown(KeyCode.RightBracket)) slot = (slot + 1) % quickRepertoire.Length;
+                KeyCode[] keys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6 };
+                for (int index = 0; index < keys.Length; index++)
+                    if (Input.GetKeyDown(keys[index])) slot = index;
+                SelectPitch(quickRepertoire[slot]);
             }
-            if (Input.GetKeyDown(KeyCode.RightBracket))
+            else
             {
-                selectedPitchIndex = (selectedPitchIndex + 1) % PitchDefinition.Catalog.Length;
+                if (Input.GetKeyDown(KeyCode.LeftBracket))
+                    selectedPitchIndex = (selectedPitchIndex - 1 + PitchDefinition.Catalog.Length) % PitchDefinition.Catalog.Length;
+                if (Input.GetKeyDown(KeyCode.RightBracket))
+                    selectedPitchIndex = (selectedPitchIndex + 1) % PitchDefinition.Catalog.Length;
+                if (Input.GetKeyDown(KeyCode.Alpha1)) SelectPitch(PitchKind.FourSeamFastball);
+                if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPitch(PitchKind.Sweeper);
+                if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPitch(PitchKind.TwelveSixCurve);
+                if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.PlasticRiser);
+                if (Input.GetKeyDown(KeyCode.Alpha5)) SelectPitch(PitchKind.SubmarineSlider);
             }
-
-            if (Input.GetKeyDown(KeyCode.Alpha1)) SelectPitch(PitchKind.FourSeamFastball);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) SelectPitch(PitchKind.Sweeper);
-            if (Input.GetKeyDown(KeyCode.Alpha3)) SelectPitch(PitchKind.TwelveSixCurve);
-            if (Input.GetKeyDown(KeyCode.Alpha4)) SelectPitch(PitchKind.PlasticRiser);
-            if (Input.GetKeyDown(KeyCode.Alpha5)) SelectPitch(PitchKind.SubmarineSlider);
             RefreshCurrentDefinition();
         }
 
@@ -332,7 +388,7 @@ namespace PlasticBallLab.PitchLab
                 BackyardHud.Bar(new Rect(212f, 305f, 250f, 8f), (power - 0.65f) / 0.5f, BackyardHud.Accent);
                 string wind = windField != null ? windField.SteadyWind.x.ToString("+0.0;-0.0;0.0") : "0.0";
                 BackyardHud.Metric(new Rect(50f, 333f, 160f, 30f), $"{currentDefinition.Speed * 2.23694f:0} MPH");
-                BackyardHud.Compact(new Rect(225f, 337f, 235f, 22f), $"WIND {wind} M/S  ·  ← → / R");
+                BackyardHud.Compact(new Rect(225f, 337f, 235f, 22f), $"WIND {wind} M/S  ·  YARD SET");
             }
         }
     }

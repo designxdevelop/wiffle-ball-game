@@ -8,9 +8,18 @@ namespace PlasticBallLab.GameRules
     {
         private const float Gravity = 9.81f;
         private const float BallMass = 0.02f;
-        private const float FielderSpeed = 5.8f;
-        private const float ThrowSpeed = 16f;
-        private const float TransferTime = 0.18f;
+        private const float FielderPursuitSpeed = 4.35f;
+        public const float FielderReactionSeconds = 0.34f;
+        private const float FielderAccelerationPenalty = 0.12f;
+        private const float AirCatchSetupTime = 0.08f;
+        private const float PitcherMaximumAirReach = 5.6f;
+        private const float OutfielderMaximumAirReach = 9.2f;
+        private const float ThrowSpeed = 15.2f;
+        private const float TransferTime = 0.22f;
+        private const float GroundSecureTime = 0.26f;
+        private const float GroundInterceptSetupTime = 0.08f;
+        private const float BatterRunnerSpeed = 4.65f;
+        private const float ForcedRunnerSpeed = 5f;
         private const float FlightStep = 0.01f;
         private const int MaximumFlightSteps = 700;
         private const float BattedSpinDecay = 0.08f;
@@ -23,6 +32,7 @@ namespace PlasticBallLab.GameRules
                 Vector3 landingPoint,
                 Vector3 finalPoint,
                 float flightTime,
+                float finalTime,
                 bool clearedWall,
                 bool bouncedOverWall,
                 bool landedInPool)
@@ -30,6 +40,7 @@ namespace PlasticBallLab.GameRules
                 LandingPoint = landingPoint;
                 FinalPoint = finalPoint;
                 FlightTime = flightTime;
+                FinalTime = finalTime;
                 ClearedWall = clearedWall;
                 BouncedOverWall = bouncedOverWall;
                 LandedInPool = landedInPool;
@@ -38,6 +49,7 @@ namespace PlasticBallLab.GameRules
             public Vector3 LandingPoint { get; }
             public Vector3 FinalPoint { get; }
             public float FlightTime { get; }
+            public float FinalTime { get; }
             public bool ClearedWall { get; }
             public bool BouncedOverWall { get; }
             public bool LandedInPool { get; }
@@ -171,7 +183,7 @@ namespace PlasticBallLab.GameRules
                         wallCrossing.y = 0.06f;
                         Vector3 intercept = touchedGround ? firstLandingPoint : wallCrossing;
                         float interceptTime = touchedGround ? firstLandingTime : time;
-                        return new BattedBallFlight(intercept, wallCrossing, interceptTime, false, false, false);
+                        return new BattedBallFlight(intercept, wallCrossing, interceptTime, time, false, false, false);
                     }
                 }
 
@@ -188,12 +200,12 @@ namespace PlasticBallLab.GameRules
                     if (clearedWall)
                     {
                         bool inPool = IsInRightFieldPool(position);
-                        return new BattedBallFlight(firstLandingPoint, position, firstLandingTime, true, bouncedOverWall, inPool);
+                        return new BattedBallFlight(firstLandingPoint, position, firstLandingTime, time, true, bouncedOverWall, inPool);
                     }
 
                     float reboundSpeed = Mathf.Abs(velocity.y) * TurfBounce;
                     if (reboundSpeed < 0.7f)
-                        return new BattedBallFlight(firstLandingPoint, position, firstLandingTime, false, false, false);
+                        return new BattedBallFlight(firstLandingPoint, position, firstLandingTime, time, false, false, false);
 
                     position.y = 0.065f;
                     velocity = new Vector3(
@@ -206,7 +218,7 @@ namespace PlasticBallLab.GameRules
             position.y = Mathf.Max(0.06f, position.y);
             Vector3 landing = touchedGround ? firstLandingPoint : position;
             float landingTime = touchedGround ? firstLandingTime : MaximumFlightSteps * FlightStep;
-            return new BattedBallFlight(landing, position, landingTime, clearedWall, bouncedOverWall, IsInRightFieldPool(position));
+            return new BattedBallFlight(landing, position, landingTime, MaximumFlightSteps * FlightStep, clearedWall, bouncedOverWall, IsInRightFieldPool(position));
         }
 
         private static bool IsInRightFieldPool(Vector3 point)
@@ -274,8 +286,14 @@ namespace PlasticBallLab.GameRules
             Vector3 landingPoint = flight.LandingPoint;
             FindResponsibleFielder(landingPoint, out DefensiveRole fielder, out Vector3 fielderHome, out float fielderDistance);
             float flightTime = flight.FlightTime;
-            float fielderArrival = fielderDistance / FielderSpeed;
-            bool caught = fielderArrival + 0.22f < flightTime;
+            float retreatDistance = Mathf.Max(0f, fielderHome.z - landingPoint.z);
+            float fielderArrival = PursuitArrivalTime(fielderDistance) + retreatDistance * 0.055f;
+            float retreatReachScale = Mathf.Lerp(1f, 0.76f, Mathf.InverseLerp(0.5f, 6f, retreatDistance));
+            float catchReach = MaximumAirCatchReach(fielder, flightTime) * retreatReachScale;
+            bool passedPitcher = fielder == DefensiveRole.Pitcher && retreatDistance > 1.2f;
+            bool caught = fielderDistance <= catchReach
+                && fielderArrival + AirCatchSetupTime <= flightTime
+                && !passedPitcher;
 
             if (caught)
             {
@@ -289,7 +307,11 @@ namespace PlasticBallLab.GameRules
                     0f,
                     0f,
                     0,
-                    true);
+                    true,
+                    fielderDistance,
+                    fielderArrival,
+                    flightTime,
+                    catchReach);
                 return new PlayOutcome(
                     PlateResult.Flyout,
                     zone,
@@ -298,17 +320,20 @@ namespace PlasticBallLab.GameRules
                     catchPlan);
             }
 
+            Vector3 retrievalPoint = flight.FinalPoint;
+            FindResponsibleFielder(retrievalPoint, out fielder, out _, out fielderDistance);
+            fielderArrival = PursuitArrivalTime(fielderDistance);
             bool gap = zone == FieldZone.LeftGap || zone == FieldZone.RightGap;
             int bases = distance >= 34f && gap ? 3 : distance >= 25f || gap ? 2 : 1;
             PlateResult result = bases == 3 ? PlateResult.Triple : bases == 2 ? PlateResult.Double : PlateResult.Single;
             ForceBase returnBase = bases == 3 ? ForceBase.Third : bases == 2 ? ForceBase.Second : ForceBase.First;
-            float secureTime = Mathf.Max(flightTime + 0.18f, fielderArrival) + 0.24f;
+            float secureTime = Mathf.Max(flight.FinalTime, fielderArrival) + GroundSecureTime;
             float throwRelease = secureTime + TransferTime;
-            float throwArrival = throwRelease + Vector3.Distance(landingPoint, ForceBasePosition(returnBase)) / ThrowSpeed;
+            float throwArrival = throwRelease + Vector3.Distance(retrievalPoint, ForceBasePosition(returnBase)) / ThrowSpeed;
             float runnerArrival = RunnerArrivalForBases(bases);
             AutomaticPlayPlan safePlan = new AutomaticPlayPlan(
                 fielder,
-                landingPoint,
+                retrievalPoint,
                 BallSecurity.GroundPickup,
                 secureTime,
                 returnBase,
@@ -316,7 +341,11 @@ namespace PlasticBallLab.GameRules
                 throwArrival,
                 runnerArrival,
                 bases,
-                false);
+                false,
+                fielderDistance,
+                fielderArrival,
+                flight.FinalTime,
+                0f);
             string headline = bases == 3 ? "TRIPLE" : bases == 2 ? "DOUBLE" : contact.ExitVelocityMph < 38f ? "BLOOP SINGLE" : "SINGLE";
             return new PlayOutcome(
                 result,
@@ -329,24 +358,36 @@ namespace PlasticBallLab.GameRules
         private static PlayOutcome ResolveGroundBall(BattingContactResult contact, FieldZone zone, bool forceAtSecond)
         {
             Vector3 direction = new Vector3(contact.ExitVelocity.x, 0f, contact.ExitVelocity.z).normalized;
-            float rollDistance = Mathf.Clamp(contact.ExitVelocityMph * 0.24f, 4f, 22f);
-            Vector3 fieldPoint = direction * rollDistance;
-            fieldPoint.y = 0.06f;
-            FindResponsibleFielder(fieldPoint, out DefensiveRole fielder, out _, out float fielderDistance);
-
             float horizontalBallSpeed = new Vector2(contact.ExitVelocity.x, contact.ExitVelocity.z).magnitude;
-            float ballAtIntercept = rollDistance / Mathf.Max(4f, horizontalBallSpeed * 0.55f);
-            float fielderArrival = fielderDistance / FielderSpeed;
-            float secureTime = Mathf.Max(ballAtIntercept, fielderArrival) + 0.28f;
+            float rollDistance = Mathf.Clamp(contact.ExitVelocityMph * 0.33f, 5f, 30f);
+            bool intercepted = TryFindGroundInterceptor(
+                direction,
+                rollDistance,
+                horizontalBallSpeed,
+                out DefensiveRole fielder,
+                out Vector3 fieldPoint,
+                out float fielderDistance,
+                out float ballAtIntercept,
+                out float fielderArrival);
+            if (!intercepted)
+            {
+                fieldPoint = direction * rollDistance;
+                fieldPoint.y = 0.06f;
+                FindResponsibleFielder(fieldPoint, out fielder, out _, out fielderDistance);
+                ballAtIntercept = GroundBallTime(rollDistance, horizontalBallSpeed);
+                fielderArrival = PursuitArrivalTime(fielderDistance);
+            }
+            float secureTime = Mathf.Max(ballAtIntercept, fielderArrival) + GroundSecureTime;
             ForceBase forceBase = forceAtSecond ? ForceBase.Second : ForceBase.First;
             Vector3 forcePosition = ForceBasePosition(forceBase);
             float throwRelease = secureTime + TransferTime;
             float throwArrival = throwRelease + Vector3.Distance(fieldPoint, forcePosition) / ThrowSpeed;
-            // The first-to-second leg is nearly the same length as home-to-first
-            // in this compact diamond; keep a small advantage for the moving
-            // runner without making every force at second impossible.
-            float runnerArrival = forceAtSecond ? 2.1f : 2.15f;
-            bool ballWinsRace = throwArrival + 0.03f < runnerArrival;
+            float runnerDistance = forceAtSecond
+                ? Vector3.Distance(BackyardFieldGeometry.FirstBase, BackyardFieldGeometry.SecondBase)
+                : Vector3.Distance(BackyardFieldGeometry.HomePlate, BackyardFieldGeometry.FirstBase);
+            float runnerArrival = runnerDistance / (forceAtSecond ? ForcedRunnerSpeed : BatterRunnerSpeed);
+            bool ballWinsRace = intercepted && throwArrival + 0.01f < runnerArrival;
+            int safeBases = !intercepted && rollDistance >= 25f ? 2 : 1;
             AutomaticPlayPlan plan = new AutomaticPlayPlan(
                 fielder,
                 fieldPoint,
@@ -356,8 +397,12 @@ namespace PlasticBallLab.GameRules
                 throwRelease,
                 throwArrival,
                 runnerArrival,
-                ballWinsRace ? 0 : 1,
-                ballWinsRace);
+                ballWinsRace ? 0 : safeBases,
+                ballWinsRace,
+                fielderDistance,
+                fielderArrival,
+                ballAtIntercept,
+                0f);
             string fielderName = FielderLabel(fielder);
             string baseName = BaseLabel(forceBase);
 
@@ -371,12 +416,64 @@ namespace PlasticBallLab.GameRules
                     plan);
             }
 
+            PlateResult safeResult = safeBases == 2 ? PlateResult.Double : PlateResult.Single;
             return new PlayOutcome(
-                PlateResult.Single,
+                safeResult,
                 zone,
-                "INFIELD SINGLE",
-                $"{fielderName} throws to {baseName}, but the runner arrives first",
+                safeBases == 2 ? "THROUGH THE GAP" : "INFIELD SINGLE",
+                intercepted
+                    ? $"{fielderName} throws to {baseName}, but the runner arrives first"
+                    : $"The ball gets through; {fielderName} retrieves it after the runner is safe",
                 plan);
+        }
+
+        private static bool TryFindGroundInterceptor(
+            Vector3 direction,
+            float rollDistance,
+            float horizontalBallSpeed,
+            out DefensiveRole role,
+            out Vector3 interceptPoint,
+            out float pursuitDistance,
+            out float ballArrival,
+            out float fielderArrival)
+        {
+            role = DefensiveRole.None;
+            interceptPoint = default;
+            pursuitDistance = 0f;
+            ballArrival = 0f;
+            fielderArrival = 0f;
+            float earliestSecure = float.MaxValue;
+
+            for (int index = 0; index < DefenderHomes.Length; index++)
+            {
+                Vector3 home = DefenderHomes[index];
+                float alongPath = Vector3.Dot(new Vector3(home.x, 0f, home.z), direction);
+                if (alongPath < 3f || alongPath > rollDistance) continue;
+                Vector3 candidate = direction * alongPath;
+                candidate.y = 0.06f;
+                float candidateDistance = Vector2.Distance(
+                    new Vector2(home.x, home.z),
+                    new Vector2(candidate.x, candidate.z));
+                float candidateBallArrival = GroundBallTime(alongPath, horizontalBallSpeed);
+                float candidateFielderArrival = PursuitArrivalTime(candidateDistance);
+                if (candidateFielderArrival + GroundInterceptSetupTime > candidateBallArrival) continue;
+                float candidateSecure = Mathf.Max(candidateBallArrival, candidateFielderArrival) + GroundSecureTime;
+                if (candidateSecure >= earliestSecure) continue;
+
+                earliestSecure = candidateSecure;
+                role = DefensiveRoles[index];
+                interceptPoint = candidate;
+                pursuitDistance = candidateDistance;
+                ballArrival = candidateBallArrival;
+                fielderArrival = candidateFielderArrival;
+            }
+
+            return role != DefensiveRole.None;
+        }
+
+        private static float GroundBallTime(float distance, float horizontalBallSpeed)
+        {
+            return distance / Mathf.Max(3.8f, horizontalBallSpeed * 0.48f);
         }
 
         private static AutomaticPlayPlan RunOnlyPlan(int bases, Vector3 landingPoint)
@@ -410,7 +507,24 @@ namespace PlasticBallLab.GameRules
                 distance += Vector3.Distance(previous, route[index]);
                 previous = route[index];
             }
-            return distance / 5.15f;
+            return distance / BatterRunnerSpeed;
+        }
+
+        public static float PursuitArrivalTime(float distance)
+        {
+            if (distance <= 0.01f) return FielderReactionSeconds;
+            float acceleration = Mathf.Min(FielderAccelerationPenalty, distance * 0.055f);
+            return FielderReactionSeconds + acceleration + distance / FielderPursuitSpeed;
+        }
+
+        public static float MaximumAirCatchReach(DefensiveRole role, float flightTime)
+        {
+            float roleLimit = role == DefensiveRole.Pitcher
+                ? PitcherMaximumAirReach
+                : OutfielderMaximumAirReach;
+            float timeLimitedReach = Mathf.Max(0f, flightTime - FielderReactionSeconds - AirCatchSetupTime)
+                * FielderPursuitSpeed;
+            return Mathf.Min(roleLimit, timeLimitedReach);
         }
 
         private static void FindResponsibleFielder(

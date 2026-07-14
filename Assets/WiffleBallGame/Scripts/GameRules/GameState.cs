@@ -96,7 +96,11 @@ namespace PlasticBallLab.GameRules
             float ballArrivalTime,
             float runnerArrivalTime,
             int batterBases,
-            bool ballWinsRace)
+            bool ballWinsRace,
+            float pursuitDistance = 0f,
+            float fielderArrivalTime = 0f,
+            float ballAvailableTime = 0f,
+            float catchReach = 0f)
         {
             Fielder = fielder;
             InterceptPoint = interceptPoint;
@@ -108,6 +112,10 @@ namespace PlasticBallLab.GameRules
             RunnerArrivalTime = runnerArrivalTime;
             BatterBases = batterBases;
             BallWinsRace = ballWinsRace;
+            PursuitDistance = pursuitDistance;
+            FielderArrivalTime = fielderArrivalTime;
+            BallAvailableTime = ballAvailableTime;
+            CatchReach = catchReach;
         }
 
         public DefensiveRole Fielder { get; }
@@ -120,6 +128,10 @@ namespace PlasticBallLab.GameRules
         public float RunnerArrivalTime { get; }
         public int BatterBases { get; }
         public bool BallWinsRace { get; }
+        public float PursuitDistance { get; }
+        public float FielderArrivalTime { get; }
+        public float BallAvailableTime { get; }
+        public float CatchReach { get; }
         public bool IsLivePlay => Security != BallSecurity.None || BatterBases > 0;
         public bool HasThrow => ThrowTarget != ForceBase.None;
     }

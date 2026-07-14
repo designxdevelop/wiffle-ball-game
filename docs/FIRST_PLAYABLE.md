@@ -11,7 +11,7 @@ The first playable is complete when a tester willingly spends 15 minutes alterna
 ### Pitching
 
 - Four distinct pitch families: curve, riser, drop, and knuckle
-- Aim, velocity, spin, and orientation expressed through approachable controls
+- Aim, velocity, spin, and orientation expressed through approachable controls; the human pitcher locks velocity by timing a visible power pulse
 - Visible wind direction and strength
 - Practice trails that explain ball movement
 - Strike, ball, foul, and contact detection
@@ -83,4 +83,6 @@ At least five outside testers complete a session. Continue only if most report t
 
 The repository now promotes the Pitch and Batting Labs into a game-facing three-inning loop. The implemented slice includes role-based human/CPU play, full-zone/off-edge pitch aiming and power, forgiving deterministic swept bat contact, contact/power/bunt swings, handedness, authoritative counts and scoring, visible automatic catch/pickup/throw sequences, dynamic basepath runners, a four-person modeled defense inside widened fair territory, extras/walk-offs, a responsive broadcast-style scorebug, concise live-play calls, contextual role controls, onboarding, pause/restart/final states, and explicitly opt-in lab telemetry.
 
-The next work is standalone feel validation, automatic-fielding tuning, settings/audio completion, and outside-player usability. Controllable fielding and baserunning, teams/rosters, seasons, and multiplayer remain deferred to later milestones.
+Automatic fielding now couples reaction, acceleration, pursuit speed, role-specific reach, retreat difficulty, air-catch setup, ground-path interception, pickup/transfer, throw flight, and runner speed. The resulting plan retains those timing facts for regression tests; a fixed twelve-contact solid set resolves to three genuinely reachable outs and nine hits. A hard grounder can continue through a lane when no defender reaches its path in time. Pitchers time a quicker visible power pulse rather than setting power directly, and visible yard wind is automatically chosen and shifts only between half-innings. Each quick game seeds separate six-pitch sets for the user and CPU, guarantees at least one fastball in each, shows the opponent's set while batting and the user's numbered slots while pitching, and constrains selection to the appropriate repertoire.
+
+The next work is standalone and outside-player feel validation plus settings/audio completion. Controllable fielding and baserunning, teams/rosters, seasons, multiplayer, and the deferred audio/settings slice remain later work.

@@ -12,6 +12,8 @@ The player fantasy is not “be a major-league professional.” It is “make th
 
 Pitch movement must be expressive, readable, and learnable. Curves should sweep, risers should tempt, drops should disappear, and knuckleballs should feel barely controlled. Wind should change decisions rather than act as a hidden random modifier.
 
+The yard owns the wind: its visible direction and strength are automatic game conditions that can shift between half-innings, not values the pitcher adjusts. Pitch velocity is an execution choice made by timing a readable power pulse at delivery.
+
 ### Believable before literal
 
 Flight and contact begin from coherent physical rules, then use controlled exaggeration to improve play. A pitch can move more dramatically than a real one if the motion remains consistent and the player understands why it happened.
@@ -31,6 +33,8 @@ A quick game should fit comfortably into 10–20 minutes. Seasons, drafts, stati
 The initial quick-game format is three innings with three outs per side. Ties continue into extras, and the home side can end the game with a walk-off. A compact four-person defense—pitcher plus three fielders—keeps the yard readable and wiffle-ball-specific instead of imitating a nine-player professional field.
 
 Automatic play should still look like a play. A fair ball creates a visible chain of reactions—fielder break, catch or pickup, throw when required, and runners moving between the actual bags—before the scorebug declares the result. The first playable automates those decisions, but it does not skip their physical story.
+
+Four defenders must leave believable open grass. A catch requires both enough time and enough role-appropriate reach after reaction and acceleration; long hang time alone is not permission for a defender to cross most of the yard.
 
 ## Tone and presentation
 
