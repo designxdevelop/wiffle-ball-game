@@ -2,6 +2,7 @@ using System.Collections;
 using PlasticBallLab.BattingLab;
 using PlasticBallLab.PitchLab;
 using PlasticBallLab.Presentation;
+using PlasticBallLab.Presentation.Audio;
 using UnityEngine;
 
 namespace PlasticBallLab.GameRules
@@ -39,15 +40,23 @@ namespace PlasticBallLab.GameRules
         private const float WindShiftDuration = 2.35f;
         private const float SideTransitionDuration = 1.65f;
         private PitchKind[] cpuRepertoire;
+        private GameFeedbackEventHub feedback;
+        private BackyardAudioDirector audioDirector;
+        private int feedbackSequence;
+        private int pauseSettingRow;
 
         public void Initialize(
             PitchLabController pitchController,
             BattingLabController battingController,
-            BattingLabMatchupController matchupController)
+            BattingLabMatchupController matchupController,
+            GameFeedbackEventHub feedbackHub,
+            BackyardAudioDirector audio)
         {
             pitchLab = pitchController;
             battingLab = battingController;
             matchup = matchupController;
+            feedback = feedbackHub;
+            audioDirector = audio;
             battingLab.PitchCompleted += OnPitchCompleted;
             battingLab.ContactResolved += OnContactResolved;
             battingLab.ContactPresentationCompleted += OnContactPresentationCompleted;
@@ -85,11 +94,14 @@ namespace PlasticBallLab.GameRules
 
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
                 SetPaused(!paused);
+
+            if (paused) HandlePauseSettingsInput();
         }
 
         private void OnPitchCompleted(CompletedPitch pitch)
         {
             if (resolvingPlay || rules.State.GameOver) return;
+            feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.PitchCatch));
             PlayOutcome outcome;
             if (pitch.SwingAttempted)
             {
@@ -147,7 +159,10 @@ namespace PlasticBallLab.GameRules
             AutomaticFielderVisual fielder = FielderFor(plan.Fielder);
             PrepareRunnerMovement(outcome);
             if (outcome.Zone == FieldZone.Pool)
+            {
                 rightFieldCove?.ScrambleTo(plan.InterceptPoint);
+                feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.CoveSplash));
+            }
 
             float sequenceStart = Time.unscaledTime;
             if (fielder != null && plan.Security != BallSecurity.None)
@@ -159,6 +174,7 @@ namespace PlasticBallLab.GameRules
                 yield return WaitUntilPlayTime(sequenceStart, plan.SecureTime);
                 bool airCatch = plan.Security == BallSecurity.AirCatch;
                 fielder.SecureBall(airCatch);
+                feedback.Publish(GameFeedbackEvent.FromSecurity(plan.Security));
                 battingLab.SecureTrackedBattedBall();
                 headline = airCatch ? "AIR CATCH" : "BALL SECURED";
                 detail = airCatch
@@ -175,6 +191,7 @@ namespace PlasticBallLab.GameRules
                     yield return WaitUntilPlayTime(sequenceStart, plan.ThrowReleaseTime);
                     Vector3 forcePosition = AutomaticFieldResolver.ForceBasePosition(plan.ThrowTarget);
                     fielder.FaceThrow(forcePosition);
+                    feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.Throw));
                     headline = $"THROW TO {ForceBaseName(plan.ThrowTarget).ToUpperInvariant()}";
                     detail = plan.BallWinsRace ? "Ball and runner converge on the bag" : "Runner is already pressing the play";
                     bannerUntil = Time.unscaledTime + 3f;
@@ -191,6 +208,7 @@ namespace PlasticBallLab.GameRules
                 detail = outcome.Detail;
                 bannerUntil = Time.unscaledTime + Mathf.Max(2.5f, plan.RunnerArrivalTime - revealTime);
                 yield return WaitUntilPlayTime(sequenceStart, plan.RunnerArrivalTime);
+                feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.BaseArrival));
             }
 
             if (plan.Security == BallSecurity.AirCatch)
@@ -209,6 +227,7 @@ namespace PlasticBallLab.GameRules
             resolvingPlay = true;
             SetInputBlocked(true);
             RulesTransition transition = rules.Apply(outcome);
+            PublishOfficialResult(outcome, transition);
             headline = outcome.Headline;
             detail = transition.Detail;
             if (transition.RunsScored > 0)
@@ -231,6 +250,12 @@ namespace PlasticBallLab.GameRules
                 detail = transition.Detail;
                 bannerUntil = float.PositiveInfinity;
                 SetInputBlocked(true);
+                feedback.Publish(new GameFeedbackEvent(
+                    rules.State.VisitorRuns > rules.State.HomeRuns
+                        ? GameFeedbackCue.FinalWin
+                        : GameFeedbackCue.FinalLoss,
+                    1f,
+                    ++feedbackSequence));
                 yield break;
             }
 
@@ -243,6 +268,7 @@ namespace PlasticBallLab.GameRules
                     ? "Side retired. Take the mound and get three outs."
                     : "Side retired. Grab a bat and start the next inning.";
                 bannerUntil = Time.unscaledTime + SideTransitionDuration;
+                feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.SideTransition, 1f, ++feedbackSequence));
                 BeginWindShift();
                 yield return new WaitForSecondsRealtime(SideTransitionDuration);
                 battingLab.SetBatterVisible(true);
@@ -271,6 +297,7 @@ namespace PlasticBallLab.GameRules
             StopAllCoroutines();
             Time.timeScale = 1f;
             paused = false;
+            audioDirector?.SetPaused(false);
             resolvingPlay = false;
             waitingForContactPresentation = false;
             battingLab.SetBatterVisible(true);
@@ -302,6 +329,7 @@ namespace PlasticBallLab.GameRules
         {
             paused = shouldPause;
             Time.timeScale = paused ? 0f : 1f;
+            audioDirector?.SetPaused(paused);
             SetInputBlocked(paused || resolvingPlay || rules.State.GameOver);
         }
 
@@ -312,11 +340,44 @@ namespace PlasticBallLab.GameRules
             matchup.InputBlocked = blocked;
         }
 
+        private void HandlePauseSettingsInput()
+        {
+            if (Input.GetKeyDown(KeyCode.UpArrow)) pauseSettingRow = 0;
+            if (Input.GetKeyDown(KeyCode.DownArrow)) pauseSettingRow = 1;
+            float direction = Input.GetKeyDown(KeyCode.LeftArrow) ? -1f
+                : Input.GetKeyDown(KeyCode.RightArrow) ? 1f : 0f;
+            if (Mathf.Approximately(direction, 0f)) return;
+            if (pauseSettingRow == 0)
+                audioDirector.SetMaster(audioDirector.Settings.MasterVolume + direction * 0.05f);
+            else
+                audioDirector.SetSfx(audioDirector.Settings.SfxVolume + direction * 0.05f);
+        }
+
         private void SetLabTelemetry(bool visible)
         {
             showLabTelemetry = visible;
             pitchLab.HudVisible = visible;
             battingLab.HudVisible = visible;
+            if (audioDirector != null) audioDirector.HudVisible = visible;
+        }
+
+        private void PublishOfficialResult(PlayOutcome outcome, RulesTransition transition)
+        {
+            switch (outcome.Result)
+            {
+                case PlateResult.Foul:
+                    feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.Foul));
+                    break;
+                case PlateResult.CalledStrike:
+                case PlateResult.SwingingStrike:
+                    feedback.Publish(new GameFeedbackEvent(
+                        transition.PlateAppearanceEnded ? GameFeedbackCue.Out : GameFeedbackCue.Strike));
+                    break;
+                case PlateResult.Groundout:
+                case PlateResult.Flyout:
+                    feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.Out));
+                    break;
+            }
         }
 
         private void BeginWindShift()
@@ -595,6 +656,7 @@ namespace PlasticBallLab.GameRules
         private void FinishForceRace(PlayOutcome outcome)
         {
             AutomaticPlayPlan plan = outcome.AutomaticPlay;
+            feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.BaseArrival));
             if (plan.BallWinsRace)
             {
                 headline = $"OUT AT {ForceBaseName(plan.ThrowTarget).ToUpperInvariant()}";
@@ -606,6 +668,7 @@ namespace PlasticBallLab.GameRules
             {
                 headline = "SAFE";
                 detail = $"Runner reaches {ForceBaseName(plan.ThrowTarget)} before the throw";
+                feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.Safe));
             }
             bannerUntil = Time.unscaledTime + 2.5f;
         }
@@ -770,14 +833,24 @@ namespace PlasticBallLab.GameRules
         {
             DrawScrim(canvas, 0.58f);
             float x = canvas.x * 0.5f - 240f;
-            float y = canvas.y * 0.5f - 170f;
-            Rect panel = new Rect(x, y, 480f, 340f);
+            float y = canvas.y * 0.5f - 250f;
+            Rect panel = new Rect(x, y, 480f, 500f);
             BackyardHud.SurfacePanel(panel, true);
             BackyardHud.Eyebrow(new Rect(x + 36f, y + 30f, 400f, 20f), "The yard is waiting");
             BackyardHud.Display(new Rect(x + 36f, y + 58f, 400f, 58f), "PAUSED");
-            BackyardHud.MutedLabel(new Rect(x + 36f, y + 125f, 400f, 48f), "Take a breath. The count and runners will be here when you return.");
-            if (BackyardHud.Button(new Rect(x + 36f, y + 196f, 408f, 44f), "RESUME  [ESC / P]", true)) SetPaused(false);
-            if (BackyardHud.Button(new Rect(x + 36f, y + 258f, 408f, 44f), "RESTART GAME", false)) RestartGame();
+            BackyardHud.MutedLabel(new Rect(x + 36f, y + 125f, 400f, 42f), "Take a breath. The count and runners will be here when you return.");
+            BackyardHud.Hairline(new Rect(x + 36f, y + 180f, 408f, 1f));
+            if (pauseSettingRow == 0) BackyardHud.Eyebrow(new Rect(x + 36f, y + 205f, 100f, 24f), "MASTER");
+            else BackyardHud.Compact(new Rect(x + 36f, y + 202f, 100f, 28f), "MASTER");
+            float master = BackyardHud.LevelControl(new Rect(x + 142f, y + 200f, 302f, 30f), audioDirector.Settings.MasterVolume);
+            if (!Mathf.Approximately(master, audioDirector.Settings.MasterVolume)) audioDirector.SetMaster(master);
+            if (pauseSettingRow == 1) BackyardHud.Eyebrow(new Rect(x + 36f, y + 251f, 100f, 24f), "SFX");
+            else BackyardHud.Compact(new Rect(x + 36f, y + 248f, 100f, 28f), "SFX");
+            float sfx = BackyardHud.LevelControl(new Rect(x + 142f, y + 246f, 302f, 30f), audioDirector.Settings.SfxVolume);
+            if (!Mathf.Approximately(sfx, audioDirector.Settings.SfxVolume)) audioDirector.SetSfx(sfx);
+            BackyardHud.MutedLabel(new Rect(x + 36f, y + 286f, 408f, 24f), "↑ / ↓ select   ·   ← / → adjust");
+            if (BackyardHud.Button(new Rect(x + 36f, y + 332f, 408f, 44f), "RESUME  [ESC / P]", true)) SetPaused(false);
+            if (BackyardHud.Button(new Rect(x + 36f, y + 398f, 408f, 44f), "RESTART GAME", false)) RestartGame();
         }
 
         private void DrawFinalOverlay(Vector2 canvas)

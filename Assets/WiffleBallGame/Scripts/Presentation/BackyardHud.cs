@@ -182,6 +182,28 @@ namespace PlasticBallLab.Presentation
             GUI.color = previous;
         }
 
+        public static float LevelControl(
+            Rect rect,
+            float value,
+            float step = 0.05f,
+            float minimum = 0f,
+            float maximum = 1f,
+            bool showAsMultiplier = false)
+        {
+            EnsureStyles();
+            float clamped = Mathf.Clamp(value, minimum, maximum);
+            Rect minus = new Rect(rect.x, rect.y, 34f, rect.height);
+            Rect plus = new Rect(rect.xMax - 34f, rect.y, 34f, rect.height);
+            Rect track = new Rect(rect.x + 44f, rect.y + rect.height * 0.5f - 5f, rect.width - 88f, 10f);
+            if (Button(minus, "−", false)) clamped = Mathf.Max(minimum, clamped - step);
+            if (Button(plus, "+", false)) clamped = Mathf.Min(maximum, clamped + step);
+            float normalized = Mathf.InverseLerp(minimum, maximum, clamped);
+            Bar(track, normalized, Gold);
+            string label = showAsMultiplier ? $"{clamped:0.00}×" : $"{normalized * 100f:0}%";
+            Compact(new Rect(track.x, rect.y, track.width, rect.height), label, TextAnchor.MiddleCenter);
+            return clamped;
+        }
+
         private static void EnsureStyles()
         {
             if (surfaceTexture != null) return;

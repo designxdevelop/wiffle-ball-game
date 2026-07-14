@@ -2,6 +2,7 @@ using PlasticBallLab.Physics;
 using PlasticBallLab.PitchLab;
 using PlasticBallLab.Presentation;
 using UnityEngine;
+using PlasticBallLab.Presentation.Audio;
 
 namespace PlasticBallLab.BattingLab
 {
@@ -69,6 +70,7 @@ namespace PlasticBallLab.BattingLab
         private bool recoveringSwing;
         private float swingRecoveryProgress;
         private bool swingAttemptedThisPitch;
+        private BackyardAudioDirector audioDirector;
 
         public event System.Action<SwingType> SwingStarted;
         public event System.Action<BattingContactResult> ContactResolved;
@@ -127,6 +129,8 @@ namespace PlasticBallLab.BattingLab
 
                 bool mouseOverHud = Input.mousePosition.x >= Screen.width - 355f
                     && Input.mousePosition.y >= Screen.height - 346f;
+                if (audioDirector == null) audioDirector = FindAnyObjectByType<BackyardAudioDirector>();
+                mouseOverHud |= audioDirector != null && audioDirector.PointerOverTelemetry();
                 if (Input.GetKeyDown(KeyCode.Space)
                     || Input.GetKeyDown(KeyCode.F)
                     || (Input.GetMouseButtonDown(0) && !mouseOverHud))

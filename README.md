@@ -18,6 +18,8 @@ The current playable build provides:
 - A compact broadcast-inspired scorebug, staged live-play callouts, contextual batting/pitching strip, first-game onboarding, pause, restart, and final-score flow that remain readable at standard and ultrawide aspect ratios
 - Automatic top/bottom role changes: the player bats as the visitors and pitches against the CPU as the home defense
 - Explicitly opt-in `F2` lab telemetry for pitch selection, aim, power, timing, exit velocity, and launch angle; the default standalone presentation shows only finished game UI
+- Event-driven game audio for pitch release/catch, contact quality, calls, automatic fielding/baserunning, cove splashes, side changes, and final results, using original fixed-seed procedural placeholders
+- Persistent master and SFX levels in the pause screen, plus F2-only live audio tuning and cue diagnostics
 
 - Five quick-select pitch presets spanning overhand and submarine release slots
 - A custom aerodynamic force model layered on Unity physics
@@ -65,7 +67,9 @@ Controls:
 | `H` | Switch left- or right-handed batter/pitcher for the role you control |
 | `Enter` / `Space` | Start from onboarding |
 | `Esc` / `P` | Pause or resume |
-| `F2` | Toggle detailed Pitch/Batting Lab telemetry |
+| Pause menu | Adjust persistent master and SFX levels |
+| Arrow keys (paused) | Select master/SFX and adjust the active level |
+| `F2` | Toggle detailed pitch, batting, and audio lab telemetry |
 | `C` | Clear retained comparison trails |
 
 The quick game's visible yard wind is set automatically and shifts between half-innings. Pitchers read and adapt to it; they do not control it.

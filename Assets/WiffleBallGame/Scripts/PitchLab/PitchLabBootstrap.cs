@@ -2,6 +2,7 @@ using PlasticBallLab.Physics;
 using PlasticBallLab.Presentation;
 using PlasticBallLab.BattingLab;
 using PlasticBallLab.GameRules;
+using PlasticBallLab.Presentation.Audio;
 using UnityEngine;
 
 namespace PlasticBallLab.PitchLab
@@ -34,8 +35,13 @@ namespace PlasticBallLab.PitchLab
             batting.Initialize(controller);
             BattingLabMatchupController matchup = gameObject.AddComponent<BattingLabMatchupController>();
             matchup.Initialize(controller, batting, cameras);
+            GameFeedbackEventHub feedback = new GameFeedbackEventHub();
+            controller.PitchThrown += _ => feedback.Publish(new GameFeedbackEvent(GameFeedbackCue.PitchRelease));
+            batting.ContactResolved += contact => feedback.Publish(GameFeedbackEvent.FromContact(contact));
+            BackyardAudioDirector audio = gameObject.AddComponent<BackyardAudioDirector>();
+            audio.Initialize(feedback, new GameAudioSettings(new PlayerPrefsAudioSettingsStore()));
             BackyardGameController game = gameObject.AddComponent<BackyardGameController>();
-            game.Initialize(controller, batting, matchup);
+            game.Initialize(controller, batting, matchup, feedback, audio);
         }
 
         private static Transform CreateEnvironment()
